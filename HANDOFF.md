@@ -58,13 +58,13 @@
 | `features/cache.py` | xong: `extract_features` cache npz theo `image_id`, tách theo dấu vân tay `config_used.yaml` |
 | `models/base.py` | xong: `BaseRipenessModel`, `ImageFeatureModel` (GridSearchCV + PredefinedSplit(cv_fold), 4 độ đo CV) |
 | `models/svm_color.py` | xong: `ColorHistogramSVM` (linear/rbf), `ColorHistogramKNN` |
-| `models/hog_svm.py`, `features/hog.py` | **khung** cho phần HOG (`NotImplementedError` ở phần lõi) |
+| `models/hog_svm.py`, `features/hog.py` | xong: HOG xám hoặc từng kênh R, G, B + SVM tuyến tính / RBF; notebook `hog_svm_kaggle.ipynb` chạy độc lập (không cần code repo) |
 | `models/resnet18.py`, `models/gradcam.py` | **khung** cho phần ResNet18; có sẵn `train_mean_std()`, `train_class_weight()`, `load_image`, `overlay` |
 | `evaluation.py` | xong: `compute_metrics`, `bootstrap_std`, `plot_confusion_matrix`, `top_confusions`, `results_table` |
 | `experiment.py` | xong: `run_experiment`, `run_grid` (resume, bỏ lần đã chạy), `load_results` (gộp mọi result.json), `summarize_runs` (std giữa seed), `compare_table`, `plot_comparison`, `best_run` (chọn theo val), `prediction_grid` |
 | `configs/experiments.yaml` | xong: color_svm = 8 SVM + 4 KNN; hog_svm/resnet18 = ví dụ |
 | `scripts/train.py`, `scripts/compare.py` | xong |
-| `notebooks/` `preprocessing`, `svm_color_histogram`, `hog_svm`, `resnet18_gradcam`, `compare_results` | xong (`svm_color_histogram`, `compare_results` đã chạy thử trên dữ liệu giả); `eda` + `legacy/` chép từ notebook cũ |
+| `notebooks/` `preprocessing`, `svm_color_histogram`, `hog_svm_kaggle`, `resnet18_gradcam`, `compare_results` | xong (`svm_color_histogram`, `compare_results` đã chạy thử trên dữ liệu giả); `eda` + `legacy/` chép từ notebook cũ |
 | `tests/` | **15 test pass** (`pytest -q`, ~1.5 phút) |
 
 Output của preprocessing (`cfg.output_dir`):
@@ -85,7 +85,7 @@ mask_fallback, hue_thumb, hue_masked, md5, w, h, src_folder, src_path`.
 1. **Chạy `preprocessing.ipynb` trên Kaggle**, lưu output thành Kaggle Dataset (vd. `banana-preprocessed`), xem cảnh báo
    + `reports/mask_qa.png`, `hash64_disagreement_review.png` (mục 5).
 2. **Chạy `svm_color_histogram.ipynb` trên Kaggle** → Save Version. Lấy bảng cho slide 8.
-3. Phần HOG / ResNet18 hoàn thiện khung (issue #1, #2 trên GitHub) rồi chạy `hog_svm.ipynb`, `resnet18_gradcam.ipynb`.
+3. Phần HOG / ResNet18 hoàn thiện khung (issue #1, #2 trên GitHub) rồi chạy `hog_svm_kaggle.ipynb`, `resnet18_gradcam.ipynb`.
 4. `compare_results.ipynb`: Add Input = output 3 notebook → bảng chung + biểu đồ → commit `reports/*.csv` nhỏ.
 
 ## 5. Vấn đề dữ liệu CẦN BÁO NHÓM SỚM

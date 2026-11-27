@@ -21,11 +21,11 @@ experiments:
       use_mask: [true, false]
       bins: 16
 
-  # ---------------- HOG + SVM (khung, người phụ trách tự sửa) ----------------
+  # ---------------- HOG + SVM ----------------
   hog_svm:
     - model: hog_svm
-      kernel: linear
-      color_mode: gray
+      kernel: [linear, rbf]
+      color_mode: [gray, rgb]     # rgb = HOG riêng từng kênh R, G, B rồi nối
       use_mask: [true, false]
 
   # ---------------- ResNet18 + Grad-CAM (khung, người phụ trách tự sửa) ----------------

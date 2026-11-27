@@ -5,7 +5,7 @@
 | Phần | Mô hình | Trạng thái |
 |---|---|---|
 | `color_svm` | Histogram màu RGB/HSV (66 chiều) + SVM tuyến tính / RBF, KNN làm mốc | xong code |
-| `hog_svm` | HOG + SVM | khung (`TODO(hog)`) |
+| `hog_svm` | HOG (từng kênh R, G, B hoặc xám) + SVM tuyến tính / RBF | xong code |
 | `resnet18` | ResNet18 + Grad-CAM | khung (`TODO(resnet18)`) |
 
 Cả 3 mô hình dùng **chung** dữ liệu đã tiền xử lý, chung cách chia, chung hàm đánh giá và lưu kết quả cùng
@@ -41,13 +41,13 @@ src/                   package Python: import bằng `from src.xxx import ...` (
   config.py            định nghĩa tham số + giá trị mặc định (giá trị cụ thể nằm ở configs/*.yaml)
   data.py              đọc manifest + ảnh + mask, find_data_root()
   preprocessing/       thu thập, loại trùng, chia tập, tách nền Otsu, lưu output
-  features/            color_histogram.py, hog.py (khung), cache.py
-  models/              base.py (wrapper chung), svm_color.py,
-                       hog_svm.py (khung), resnet18.py + gradcam.py (khung)
+  features/            color_histogram.py, hog.py, cache.py
+  models/              base.py (wrapper chung), svm_color.py, hog_svm.py,
+                       resnet18.py + gradcam.py (khung)
   evaluation.py        accuracy, precision/recall/F1 macro, bootstrap std, ma trận nhầm lẫn
   experiment.py        run_experiment / run_grid / load_results / compare_table
 scripts/               preprocess.py, train.py, compare.py (cùng code với notebook)
-notebooks/             eda, preprocessing, svm_color_histogram, hog_svm, resnet18_gradcam, compare_results
+notebooks/             eda, preprocessing, svm_color_histogram, hog_svm_kaggle, resnet18_gradcam, compare_results
                        (chỉ import và gọi hàm), legacy/ = notebook cũ để đối chiếu
 tests/                 pytest trên dữ liệu giả
 ```
@@ -60,7 +60,7 @@ Mọi lần chạy thật đều trên Kaggle. Notebook nào cũng mở đầu b
 1. **Tiền xử lý (1 lần cho cả nhóm):** `notebooks/preprocessing.ipynb`, Add Input 3 dataset
    (`anhnguyen7508/bananaid`, `anhnguyen7508/bananaimagebd`, `kimlunl/bananaripeness-github`).
    Chạy hết → Save Version → Output → **New Dataset** (vd. `banana-preprocessed`).
-2. **Mỗi người chạy notebook của mình** (`svm_color_histogram`, `hog_svm`, `resnet18_gradcam`) với Add Input = dataset ở bước 1.
+2. **Mỗi người chạy notebook của mình** (`svm_color_histogram`, `hog_svm_kaggle`, `resnet18_gradcam`) với Add Input = dataset ở bước 1.
    Kết quả nằm ở `/kaggle/working/results/<run_name>/`. Chạy xong → Save Version.
 3. **So sánh:** `notebooks/compare_results.ipynb`, Add Input = output của 3 notebook mô hình.
    `load_results()` gộp mọi `result.json` → bảng `mean ± std` cho slide.
