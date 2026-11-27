@@ -27,13 +27,13 @@ def test_expand_spec():
 
 
 def test_experiments_yaml_valid():
-    for who in ("luan", "nguyen", "quynh"):
+    for who in ("color_svm", "hog_svm", "resnet18"):
         specs = load_experiments(EXPERIMENTS, who)
         assert specs
         for s in specs:
             for cfg in expand_spec({k: v for k, v in s.items() if k not in ("schemes", "seeds")}):
                 build_model(cfg.pop("model"), **cfg)          # tham số phải hợp lệ
-    assert len([c for s in load_experiments(EXPERIMENTS, "luan") for c in expand_spec(s)]) == 8 + 4
+    assert len([c for s in load_experiments(EXPERIMENTS, "color_svm") for c in expand_spec(s)]) == 8 + 4
 
 
 def test_svm_color_end_to_end(data, tmp_path):
@@ -64,7 +64,7 @@ def test_grid_and_shared_results(data, tmp_path):
                "param_grid": {"n_neighbors": [1, 3]}, "n_jobs": 1, "cache_dir": cache},
               {"model": "svm_color", "kernel": "linear", "param_grid": {"C": [1]}, "n_jobs": 1,
                "cache_dir": cache, "schemes": ["mixed"]}],
-             schemes=["mixed", "external"], owner="luan", **common)
+             schemes=["mixed", "external"], owner="color_svm", **common)
     res = load_results(tmp_path)
     assert set(res.model) == {"knn_color", "svm_color"}
     assert res.run_name.nunique() == 4 * 2 + 1
@@ -126,11 +126,11 @@ class _MajorityModel(BaseRipenessModel):
 def test_custom_model_joins_shared_table(data, tmp_path, monkeypatch):
     root, df = data
     monkeypatch.setitem(REGISTRY, "majority", (__name__, "_MajorityModel"))
-    run_experiment(_MajorityModel(), df=df, data_root=root, scheme="mixed", results_dir=tmp_path / "quynh",
+    run_experiment(_MajorityModel(), df=df, data_root=root, scheme="mixed", results_dir=tmp_path / "team_b",
                    n_boot=10, verbose=False)
     run_experiment("svm_color", df=df, data_root=root, scheme="mixed", kernel="linear", param_grid={"C": [1]},
-                   n_jobs=1, cache_dir=tmp_path / "c", results_dir=tmp_path / "luan", n_boot=10, verbose=False)
-    res = load_results([tmp_path / "quynh", tmp_path / "luan"])
+                   n_jobs=1, cache_dir=tmp_path / "c", results_dir=tmp_path / "team_a", n_boot=10, verbose=False)
+    res = load_results([tmp_path / "team_b", tmp_path / "team_a"])
     t = compare_table(res, split="test")
     assert list(t.model) == ["svm_color", "majority"]             # sắp theo macro-F1 giảm dần
     assert isinstance(load_model(res[res.model == "majority"].run_dir.iloc[0]), _MajorityModel)

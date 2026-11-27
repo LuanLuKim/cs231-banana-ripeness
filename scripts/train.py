@@ -1,7 +1,7 @@
 """Chạy thí nghiệm từ dòng lệnh (cùng code với notebook).
 
     # cả danh sách thí nghiệm của 1 người trong configs/experiments.yaml
-    python scripts/train.py --who luan
+    python scripts/train.py --who color_svm
 
     # 1 mô hình, tham số ghi tay (list ngăn bằng dấu phẩy -> tổ hợp)
     python scripts/train.py --model svm_color --set kernel=linear,rbf space=hsv use_mask=true --schemes external
@@ -37,7 +37,7 @@ def parse_set(items: list[str]) -> dict:
 def main() -> int:
     ap = argparse.ArgumentParser(description="Huấn luyện + đánh giá mô hình độ chín chuối")
     g = ap.add_mutually_exclusive_group(required=True)
-    g.add_argument("--who", help="nhóm thí nghiệm trong experiments.yaml: luan / nguyen / quynh")
+    g.add_argument("--who", help="nhóm thí nghiệm trong experiments.yaml: color_svm / hog_svm / resnet18")
     g.add_argument("--model", help="tên mô hình: svm_color, knn_color, hog_svm, resnet18")
     ap.add_argument("--set", nargs="*", default=[], help="tham số mô hình key=value (value1,value2 để tổ hợp)")
     ap.add_argument("--experiments", default=str(ROOT / "configs" / "experiments.yaml"))

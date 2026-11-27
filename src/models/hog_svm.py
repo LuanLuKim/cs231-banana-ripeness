@@ -1,16 +1,16 @@
 """KHUNG — HOG + SVM.
 
->>> NGƯỜI PHỤ TRÁCH: Nguyên. File này chỉ là khung, Nguyên tự cài đặt phần TODO. <<<
+>>> File này chỉ là KHUNG: phần lõi (các chỗ ``TODO(hog)``) do người phụ trách HOG tự cài đặt. <<<
 
 Kế thừa ``ImageFeatureModel`` nên ĐÃ CÓ SẴN (không cần viết lại):
   trích đặc trưng + cache, StandardScaler, GridSearchCV theo fold nhóm (``cv_fold_<scheme>``),
-  predict / evaluate / save / load, và lưu kết quả cùng định dạng với SVM màu của Luân
+  predict / evaluate / save / load, và lưu kết quả cùng định dạng với SVM màu
   (``run_experiment`` / ``run_grid`` -> ``results/<run_name>/result.json``) để vào bảng so sánh chung.
 
-Nguyên chỉ cần:
+Phần cần làm:
   1. Cài đặt ``HogExtractor`` trong ``features/hog.py``.
   2. Chọn bộ phân loại trong ``make_estimator`` và lưới tham số trong ``default_param_grid``.
-  3. Khai báo thí nghiệm trong ``configs/experiments.yaml`` (mục ``nguyen``).
+  3. Khai báo thí nghiệm trong ``configs/experiments.yaml`` (mục ``hog_svm``).
 
 Xem ``models/svm_color.py`` làm ví dụ hoàn chỉnh.
 """
@@ -41,12 +41,12 @@ class HogSVM(ImageFeatureModel):
                             color_mode=self.color_mode, use_mask=self.use_mask)
 
     def make_estimator(self):
-        # TODO(Nguyên): trả về bộ phân loại sklearn, vd. LinearSVC / SVC(kernel=self.kernel, ...)
-        raise NotImplementedError("HogSVM.make_estimator chưa cài đặt (phần của Nguyên)")
+        # TODO(hog): trả về bộ phân loại sklearn, vd. LinearSVC / SVC(kernel=self.kernel, ...)
+        raise NotImplementedError("HogSVM.make_estimator chưa cài đặt (phần HOG)")
 
     def default_param_grid(self) -> dict[str, list]:
-        # TODO(Nguyên): lưới tham số cho bộ phân loại (khoá KHÔNG có tiền tố "clf__"), vd. {"C": [...]}
-        raise NotImplementedError("HogSVM.default_param_grid chưa cài đặt (phần của Nguyên)")
+        # TODO(hog): lưới tham số cho bộ phân loại (khoá KHÔNG có tiền tố "clf__"), vd. {"C": [...]}
+        raise NotImplementedError("HogSVM.default_param_grid chưa cài đặt (phần HOG)")
 
     def feature_params(self) -> dict[str, Any]:
         """Tham số ghi vào bảng kết quả."""

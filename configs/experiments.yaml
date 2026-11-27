@@ -1,6 +1,6 @@
 # Danh sách thí nghiệm của từng người. Notebook gọi:
 #   from src.experiment import load_experiments, run_grid
-#   res = run_grid(load_experiments("configs/experiments.yaml", "luan"), data_root=DATA_ROOT)
+#   res = run_grid(load_experiments("configs/experiments.yaml", "color_svm"), data_root=DATA_ROOT)
 #
 # Mỗi mục = 1 mô hình (khoá `model`, xem src/models/__init__.py) + tham số của nó.
 # Giá trị dạng list được tổ hợp hết (vd. 2 kernel x 2 không gian màu x 2 mask = 8 cấu hình).
@@ -9,8 +9,8 @@
 # của từng mô hình; muốn đổi thì thêm khoá `param_grid: {C: [...]}`).
 
 experiments:
-  # ---------------- Luân: histogram màu + SVM / KNN ----------------
-  luan:
+  # ---------------- histogram màu + SVM / KNN ----------------
+  color_svm:
     - model: svm_color
       kernel: [linear, rbf]
       space: [rgb, hsv]
@@ -21,15 +21,15 @@ experiments:
       use_mask: [true, false]
       bins: 16
 
-  # ---------------- Nguyên: HOG (khung, Nguyên tự sửa) ----------------
-  nguyen:
+  # ---------------- HOG + SVM (khung, người phụ trách tự sửa) ----------------
+  hog_svm:
     - model: hog_svm
       kernel: linear
       color_mode: gray
       use_mask: [true, false]
 
-  # ---------------- Quỳnh: ResNet18 + Grad-CAM (khung, Quỳnh tự sửa) ----------------
-  quynh:
+  # ---------------- ResNet18 + Grad-CAM (khung, người phụ trách tự sửa) ----------------
+  resnet18:
     - model: resnet18
       pretrained: true
       epochs: 20

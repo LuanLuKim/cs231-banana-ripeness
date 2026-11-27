@@ -1,4 +1,4 @@
-"""SVM tuyến tính / RBF và KNN trên histogram màu (phần của Luân).
+"""SVM tuyến tính / RBF và KNN trên histogram màu.
 
 Cortes, C., & Vapnik, V. (1995). Support-vector networks. Machine Learning, 20(3), 273-297.
 Cover, T., & Hart, P. (1967). Nearest neighbor pattern classification. IEEE Trans. Inf. Theory.

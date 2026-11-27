@@ -1,10 +1,10 @@
 """KHUNG — ResNet18 (transfer learning) cho 4 mức độ chín.
 
->>> NGƯỜI PHỤ TRÁCH: Quỳnh. File này chỉ là khung, Quỳnh tự cài đặt phần TODO. <<<
+>>> File này chỉ là KHUNG: phần lõi (các chỗ ``TODO(resnet18)``) do người phụ trách ResNet18 tự cài đặt. <<<
 
 Tài liệu: He, K., Zhang, X., Ren, S., & Sun, J. (2016). Deep residual learning for image recognition. CVPR.
 
-Kế thừa ``BaseRipenessModel`` nên chạy qua ``run_experiment`` / ``run_grid`` như SVM của Luân, và kết quả
+Kế thừa ``BaseRipenessModel`` nên chạy qua ``run_experiment`` / ``run_grid`` như SVM màu, và kết quả
 (``results/<run_name>/result.json``, ``pred_<split>.csv``, ``cm_<split>.png``) tự vào bảng so sánh chung.
 
 Hợp đồng cần cài đặt:
@@ -57,7 +57,7 @@ class ResNet18Classifier(BaseRipenessModel):
                  weight_decay: float = 1e-4, patience: int = 5, use_mask: bool = False, img_size: int = 224,
                  num_workers: int = 2, device: str | None = None, verbose: bool = True,
                  scheme: str = "mixed", seed: int = 42):
-        # TODO(Quỳnh): thêm/bớt tham số (augmentation, freeze backbone, ...). Nhớ cập nhật get_params + tag.
+        # TODO(resnet18): thêm/bớt tham số (augmentation, freeze backbone, ...). Nhớ cập nhật get_params + tag.
         super().__init__(scheme, seed)
         self.pretrained, self.epochs, self.batch_size, self.lr = pretrained, epochs, batch_size, lr
         self.weight_decay, self.patience, self.use_mask, self.img_size = weight_decay, patience, use_mask, img_size
@@ -109,24 +109,24 @@ class ResNet18Classifier(BaseRipenessModel):
         cnt = np.bincount(labels_of(train_df), minlength=len(self.class_names)).astype(float)
         return (cnt.sum() / (len(cnt) * np.maximum(cnt, 1))).tolist()
 
-    # ---- TODO(Quỳnh) ----------------------------------------------------
+    # ---- TODO(resnet18) ----------------------------------------------------
     def fit(self, train_df: pd.DataFrame, val_df: pd.DataFrame | None = None) -> "ResNet18Classifier":
-        # TODO(Quỳnh): torchvision.models.resnet18, thay lớp fc -> 4 lớp, train + early stopping theo val macro-F1,
+        # TODO(resnet18): torchvision.models.resnet18, thay lớp fc -> 4 lớp, train + early stopping theo val macro-F1,
         #              ghi self.fit_info["history"], ["best_epoch"], ["best_val_f1_macro"]
-        raise NotImplementedError("ResNet18Classifier.fit chưa cài đặt (phần của Quỳnh)")
+        raise NotImplementedError("ResNet18Classifier.fit chưa cài đặt (phần ResNet18)")
 
     def predict_proba(self, df: pd.DataFrame) -> np.ndarray:
-        # TODO(Quỳnh): softmax (len(df), 4)
-        raise NotImplementedError("ResNet18Classifier.predict_proba chưa cài đặt (phần của Quỳnh)")
+        # TODO(resnet18): softmax (len(df), 4)
+        raise NotImplementedError("ResNet18Classifier.predict_proba chưa cài đặt (phần ResNet18)")
 
     def save(self, path: str | Path) -> Path:
-        # TODO(Quỳnh): torch.save({"params": self.get_params(), "state_dict": ..., "fit_info": self.fit_info}, path)
-        raise NotImplementedError("ResNet18Classifier.save chưa cài đặt (phần của Quỳnh)")
+        # TODO(resnet18): torch.save({"params": self.get_params(), "state_dict": ..., "fit_info": self.fit_info}, path)
+        raise NotImplementedError("ResNet18Classifier.save chưa cài đặt (phần ResNet18)")
 
     @classmethod
     def load(cls, path: str | Path) -> "ResNet18Classifier":
-        # TODO(Quỳnh): đọc file .pt, dựng lại mô hình bằng cls(**params) rồi nạp state_dict
-        raise NotImplementedError("ResNet18Classifier.load chưa cài đặt (phần của Quỳnh)")
+        # TODO(resnet18): đọc file .pt, dựng lại mô hình bằng cls(**params) rồi nạp state_dict
+        raise NotImplementedError("ResNet18Classifier.load chưa cài đặt (phần ResNet18)")
 
 
 __all__ = ["ResNet18Classifier", "load_image", "IMAGENET_MEAN", "IMAGENET_STD"]

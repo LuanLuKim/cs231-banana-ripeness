@@ -1,6 +1,6 @@
 """KHUNG — đặc trưng HOG (Histogram of Oriented Gradients).
 
->>> NGƯỜI PHỤ TRÁCH: Nguyên. File này chỉ là khung, Nguyên tự cài đặt phần TODO. <<<
+>>> File này chỉ là KHUNG: phần lõi (các chỗ ``TODO(hog)``) do người phụ trách HOG tự cài đặt. <<<
 
 Tài liệu: Dalal, N., & Triggs, B. (2005). Histograms of oriented gradients for human detection. CVPR.
 
@@ -12,7 +12,7 @@ Hợp đồng (contract) để dùng được với ``extract_features`` (cache 
                             -> vector float32 1 chiều, độ dài cố định.
 - ``names()``    : tên từng chiều (để ghi số chiều trên slide).
 
-Gợi ý: ``skimage.feature.hog`` (đã có trên Kaggle/Colab); "chia bin theo màu RGB" Nguyên tự chốt
+Gợi ý: ``skimage.feature.hog`` (đã có trên Kaggle/Colab); "chia bin theo màu RGB" người phụ trách tự chốt
 (vd. HOG từng kênh R, G, B rồi nối; hoặc nối thêm ``color_histogram`` trong ``color_histogram.py``).
 """
 from __future__ import annotations
@@ -24,7 +24,7 @@ import numpy as np
 
 @dataclass(frozen=True)
 class HogExtractor:
-    # TODO(Nguyên): thêm/bớt tham số theo cách làm đã chốt
+    # TODO(hog): thêm/bớt tham số theo cách làm đã chốt
     orientations: int = 9
     pixels_per_cell: int = 16
     cells_per_block: int = 2
@@ -42,12 +42,12 @@ class HogExtractor:
         return self.use_mask
 
     def __call__(self, rgb: np.ndarray, mask: np.ndarray | None = None) -> np.ndarray:
-        # TODO(Nguyên): tính HOG cho 1 ảnh, trả về np.float32 1 chiều
-        raise NotImplementedError("HogExtractor.__call__ chưa cài đặt (phần của Nguyên)")
+        # TODO(hog): tính HOG cho 1 ảnh, trả về np.float32 1 chiều
+        raise NotImplementedError("HogExtractor.__call__ chưa cài đặt (phần HOG)")
 
     def names(self) -> list[str]:
-        # TODO(Nguyên): danh sách tên từng chiều, len == số chiều vector
-        raise NotImplementedError("HogExtractor.names chưa cài đặt (phần của Nguyên)")
+        # TODO(hog): danh sách tên từng chiều, len == số chiều vector
+        raise NotImplementedError("HogExtractor.names chưa cài đặt (phần HOG)")
 
 
 __all__ = ["HogExtractor"]

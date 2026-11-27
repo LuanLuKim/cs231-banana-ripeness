@@ -2,11 +2,11 @@
 
 Ảnh một quả chuối → một trong 4 mức: `Unripe`, `Half_Ripe`, `Ripe`, `Overripe`.
 
-| Người | Mô hình | Trạng thái |
+| Phần | Mô hình | Trạng thái |
 |---|---|---|
-| Luân | Histogram màu RGB/HSV (66 chiều) + SVM tuyến tính / RBF, KNN làm mốc | xong code |
-| Nguyên | HOG + SVM | khung (`TODO(Nguyên)`) |
-| Quỳnh | ResNet18 + Grad-CAM | khung (`TODO(Quỳnh)`) |
+| `color_svm` | Histogram màu RGB/HSV (66 chiều) + SVM tuyến tính / RBF, KNN làm mốc | xong code |
+| `hog_svm` | HOG + SVM | khung (`TODO(hog)`) |
+| `resnet18` | ResNet18 + Grad-CAM | khung (`TODO(resnet18)`) |
 
 Cả 3 mô hình dùng **chung** dữ liệu đã tiền xử lý, chung cách chia, chung hàm đánh giá và lưu kết quả cùng
 định dạng, nên gộp được thành một bảng so sánh.
@@ -36,14 +36,14 @@ Lưu ý khi báo cáo:
 ```
 configs/
   kaggle.yaml          đường dẫn 3 dataset trên Kaggle + tham số preprocessing
-  experiments.yaml     danh sách thí nghiệm của từng người (luan / nguyen / quynh)
+  experiments.yaml     danh sách thí nghiệm theo phần (color_svm / hog_svm / resnet18)
 src/                   package Python: import bằng `from src.xxx import ...` (thêm THƯ MỤC GỐC repo vào sys.path)
   config.py            định nghĩa tham số + giá trị mặc định (giá trị cụ thể nằm ở configs/*.yaml)
   data.py              đọc manifest + ảnh + mask, find_data_root()
   preprocessing/       thu thập, loại trùng, chia tập, tách nền Otsu, lưu output
-  features/            color_histogram.py (Luân), hog.py (khung Nguyên), cache.py
-  models/              base.py (wrapper chung), svm_color.py (Luân),
-                       hog_svm.py (khung Nguyên), resnet18.py + gradcam.py (khung Quỳnh)
+  features/            color_histogram.py, hog.py (khung), cache.py
+  models/              base.py (wrapper chung), svm_color.py,
+                       hog_svm.py (khung), resnet18.py + gradcam.py (khung)
   evaluation.py        accuracy, precision/recall/F1 macro, bootstrap std, ma trận nhầm lẫn
   experiment.py        run_experiment / run_grid / load_results / compare_table
 scripts/               preprocess.py, train.py, compare.py (cùng code với notebook)
@@ -92,7 +92,7 @@ r = run_experiment("svm_color", df=df, data_root=DATA_ROOT, scheme="external", k
 r.metrics["external"]["f1_macro"]; r.plot_confusion("external")
 
 # cả danh sách thí nghiệm trong configs/experiments.yaml
-res = run_grid(load_experiments("configs/experiments.yaml", "luan"), df=df, data_root=DATA_ROOT)
+res = run_grid(load_experiments("configs/experiments.yaml", "color_svm"), df=df, data_root=DATA_ROOT)
 
 # bảng chung của cả nhóm
 compare_table(load_results(), split="test", scheme="mixed")
@@ -127,7 +127,7 @@ hoặc `ImageFeatureModel` nếu là đặc trưng thủ công + sklearn (chỉ 
 
 ```bash
 python scripts/preprocess.py --config configs/kaggle.yaml
-python scripts/train.py --who luan
+python scripts/train.py --who color_svm
 python scripts/train.py --model svm_color --set kernel=linear,rbf space=hsv --schemes external
 python scripts/compare.py /kaggle/input /kaggle/working/results --out reports
 ```
@@ -152,10 +152,10 @@ Các phương pháp lấy từ những nguồn sau:
 | Đưa ảnh về 224×224 | Pad vuông bằng lặp pixel biên + resize INTER_AREA | [11] | `src/preprocessing/pipeline.py` |
 | Tách nền | Ngưỡng Otsu trên kênh S của HSV, mở/đóng hình thái học, giữ thành phần liên thông lớn, lấp lỗ | [1], [2], [11] | `src/preprocessing/segmentation.py` |
 | Đặc trưng màu | Histogram từng kênh RGB / HSV + mô-men thống kê của histogram (mean, std, skewness, energy, smoothness, entropy) | [4], [2] | `src/features/color_histogram.py` |
-| Phân loại (Luân) | SVM tuyến tính / RBF; KNN làm mốc; chọn tham số bằng GridSearchCV theo fold nhóm, scoring macro-F1 | [5], [6], [10] | `src/models/svm_color.py`, `base.py` |
-| Đặc trưng HOG (Nguyên) | Histogram of Oriented Gradients | [7], [12] | `src/features/hog.py`, `src/models/hog_svm.py` |
-| CNN (Quỳnh) | ResNet18 tiền huấn luyện ImageNet, fine-tune | [8], [14], [13] | `src/models/resnet18.py` |
-| Giải thích (Quỳnh) | Grad-CAM | [9] | `src/models/gradcam.py` |
+| Phân loại màu | SVM tuyến tính / RBF; KNN làm mốc; chọn tham số bằng GridSearchCV theo fold nhóm, scoring macro-F1 | [5], [6], [10] | `src/models/svm_color.py`, `base.py` |
+| Đặc trưng HOG | Histogram of Oriented Gradients | [7], [12] | `src/features/hog.py`, `src/models/hog_svm.py` |
+| CNN | ResNet18 tiền huấn luyện ImageNet, fine-tune | [8], [14], [13] | `src/models/resnet18.py` |
+| Giải thích | Grad-CAM | [9] | `src/models/gradcam.py` |
 | Đánh giá | accuracy, precision / recall / F1 macro, ma trận nhầm lẫn; độ lệch chuẩn bootstrap | [15], [10] | `src/evaluation.py` |
 
 1. Otsu, N. (1979). A threshold selection method from gray-level histograms. *IEEE Transactions on Systems, Man, and Cybernetics*, 9(1), 62–66.

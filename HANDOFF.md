@@ -1,11 +1,11 @@
 # HANDOFF — tiếp tục dự án CS231 (phân loại độ chín chuối)
 
 > File này để Claude (bản desktop, có quyền vào thư mục máy) đọc và làm tiếp.
-> Người dùng: **Luân** (Kim Luân), nhóm 3 người. Trả lời bằng **tiếng Việt**.
+> Nhóm 3 người, mỗi người một phần mô hình. Trả lời bằng **tiếng Việt**.
 > Thư mục làm việc trên máy: `D:\Luan\Study\CS231\DoAn\` (repo này nằm trong đó).
-> GitHub: **https://github.com/LuanLuKim/cs231-banana-ripeness** (public). Thành viên: Nguyên `nguyenanhnguyen`,
-> Quỳnh `DontMadWhenBad` (quyền write). Commit đứng tên **LuanLuKim <kimluanlu95@gmail.com>**, không thêm co-author.
-> **Phạm vi Claude:** chỉ viết code phần của Luân; phần Nguyên/Quỳnh chỉ là khung (`TODO(Nguyên)`, `TODO(Quỳnh)`).
+> GitHub: **https://github.com/LuanLuKim/cs231-banana-ripeness** (public). Teammate có quyền write.
+> Commit đứng tên **LuanLuKim <kimluanlu95@gmail.com>**, không thêm co-author.
+> **Phạm vi Claude:** chỉ viết code phần `color_svm` (histogram màu + SVM/KNN); phần HOG và ResNet18 chỉ là khung (`TODO(hog)`, `TODO(resnet18)`).
 >
 > **Quan trọng:** máy và GitHub chỉ giữ CODE. Mọi lần chạy thật (preprocessing, train) đều chạy trên **Kaggle**:
 > notebook Kaggle `git clone` repo → `sys.path.insert(0, 'cs231-banana-ripeness/src')` → import và gọi.
@@ -19,9 +19,9 @@
   - `anhnguyen7508/bananaimagebd` (BananaImageBD)
   - `kimlunl/bananaripeness-github` (BananaRipeness_GitHub)
 - Phân công (mỗi người một notebook, cùng dùng output của preprocessing):
-  - **Luân**: SVM tuyến tính + SVM RBF trên histogram màu RGB (đối chứng HSV), có/không tách nền, KNN làm mốc.
-  - **Nguyên**: HOG ("chia bin theo màu RGB", để Nguyên tự chốt cách làm).
-  - **Quỳnh**: ResNet18 + Grad-CAM.
+  - **color_svm**: SVM tuyến tính + SVM RBF trên histogram màu RGB (đối chứng HSV), có/không tách nền, KNN làm mốc.
+  - **hog_svm**: HOG ("chia bin theo màu RGB", người phụ trách tự chốt cách làm).
+  - **resnet18**: ResNet18 + Grad-CAM.
 - Độ đo trên slide: accuracy, precision, recall, macro-F1, kèm **độ lệch chuẩn**. Tham số phải **chọn trong tập train**.
 - Dàn ý slide: (1) bìa; (2) lý do; (3) bài toán; (4) sơ đồ pipeline; (5) tiền xử lý + đặc trưng (Otsu, histogram HSV/RGB, thống kê mean/skewness/energy/smoothness, **ghi rõ nguồn, số bin, số chiều**); (6) bộ phân loại; (7) dataset + thiết lập (BananaID chính, BananaImageBD kiểm định ngoài); (8) kết quả có ± std, nói rõ ánh xạ nhãn là xấp xỉ; (9) nhận xét, nhầm Half_Ripe ↔ Ripe; (10) tài liệu tham khảo.
 
@@ -58,11 +58,11 @@
 | `features/cache.py` | xong: `extract_features` cache npz theo `image_id`, tách theo dấu vân tay `config_used.yaml` |
 | `models/base.py` | xong: `BaseRipenessModel`, `ImageFeatureModel` (GridSearchCV + PredefinedSplit(cv_fold), 4 độ đo CV) |
 | `models/svm_color.py` | xong: `ColorHistogramSVM` (linear/rbf), `ColorHistogramKNN` |
-| `models/hog_svm.py`, `features/hog.py` | **khung** cho Nguyên (`NotImplementedError` ở phần lõi) |
-| `models/resnet18.py`, `models/gradcam.py` | **khung** cho Quỳnh; có sẵn `train_mean_std()`, `train_class_weight()`, `load_image`, `overlay` |
+| `models/hog_svm.py`, `features/hog.py` | **khung** cho phần HOG (`NotImplementedError` ở phần lõi) |
+| `models/resnet18.py`, `models/gradcam.py` | **khung** cho phần ResNet18; có sẵn `train_mean_std()`, `train_class_weight()`, `load_image`, `overlay` |
 | `evaluation.py` | xong: `compute_metrics`, `bootstrap_std`, `plot_confusion_matrix`, `top_confusions`, `results_table` |
 | `experiment.py` | xong: `run_experiment`, `run_grid` (resume, bỏ lần đã chạy), `load_results` (gộp mọi result.json), `summarize_runs` (std giữa seed), `compare_table`, `plot_comparison`, `best_run` (chọn theo val), `prediction_grid` |
-| `configs/experiments.yaml` | xong: luan = 8 SVM + 4 KNN; nguyen/quynh = ví dụ |
+| `configs/experiments.yaml` | xong: color_svm = 8 SVM + 4 KNN; hog_svm/resnet18 = ví dụ |
 | `scripts/train.py`, `scripts/compare.py` | xong |
 | `notebooks/` `preprocessing`, `svm_color_histogram`, `hog_svm`, `resnet18_gradcam`, `compare_results` | xong (`svm_color_histogram`, `compare_results` đã chạy thử trên dữ liệu giả); `eda` + `legacy/` chép từ notebook cũ |
 | `tests/` | **15 test pass** (`pytest -q`, ~1.5 phút) |
@@ -84,8 +84,8 @@ mask_fallback, hue_thumb, hue_masked, md5, w, h, src_folder, src_path`.
 
 1. **Chạy `preprocessing.ipynb` trên Kaggle**, lưu output thành Kaggle Dataset (vd. `banana-preprocessed`), xem cảnh báo
    + `reports/mask_qa.png`, `hash64_disagreement_review.png` (mục 5).
-2. **Chạy `svm_color_histogram.ipynb` trên Kaggle** (Luân) → Save Version. Lấy bảng cho slide 8.
-3. Nguyên / Quỳnh hoàn thiện khung (issue #1, #2 trên GitHub) rồi chạy `hog_svm.ipynb`, `resnet18_gradcam.ipynb`.
+2. **Chạy `svm_color_histogram.ipynb` trên Kaggle** → Save Version. Lấy bảng cho slide 8.
+3. Phần HOG / ResNet18 hoàn thiện khung (issue #1, #2 trên GitHub) rồi chạy `hog_svm.ipynb`, `resnet18_gradcam.ipynb`.
 4. `compare_results.ipynb`: Add Input = output 3 notebook → bảng chung + biểu đồ → commit `reports/*.csv` nhỏ.
 
 ## 5. Vấn đề dữ liệu CẦN BÁO NHÓM SỚM
@@ -107,3 +107,39 @@ mask_fallback, hue_thumb, hue_masked, md5, w, h, src_folder, src_path`.
 - Không commit ảnh/dữ liệu (`.gitignore`), chỉ commit code + `reports/*.csv|png` nhỏ.
 - Seed 42 ở mọi nơi. Tên biến/hàm tiếng Anh, chú thích và in ra màn hình bằng tiếng Việt.
 - Chạy test: `pytest -q` (dữ liệu giả, khoảng 1.5 phút). Trên máy dùng `.venv` (đã gitignore).
+
+## 7. ĐANG DỞ — phiên 2026-11-20 tạm dừng (đọc phần này trước)
+
+**Trạng thái git:** commit cuối đã push là `ebf7d92` (README: nguồn 3 dataset + tài liệu phương pháp).
+Có thay đổi **CHƯA commit, CHƯA chạy test** (bỏ tên thành viên theo yêu cầu người dùng):
+- Bỏ tên người khỏi `.md`, code, YAML, notebook (giữ ID dataset Kaggle `anhnguyen7508/...` và URL repo).
+- Đổi khoá trong `configs/experiments.yaml`: `luan → color_svm`, `nguyen → hog_svm`, `quynh → resnet18`
+  (kéo theo notebook: `load_experiments(EXP, "<khoá>")`, `OWNER`; `tests/test_models.py`; `scripts/train.py --who`).
+- `TODO(Nguyên)` → `TODO(hog)`, `TODO(Quỳnh)` → `TODO(resnet18)`.
+
+Việc tiếp theo:
+1. `pytest -q` (dùng `.venv`), xem lại `git diff`, rồi commit + push (tác giả LuanLuKim <kimluanlu95@gmail.com>,
+   KHÔNG co-author; push bằng `git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push`).
+2. Issue #1, #2 trên GitHub còn nhắc tên + `TODO(Nguyên)`/`TODO(Quỳnh)` + mục `nguyen`/`quynh`: sửa body cho khớp.
+3. Thêm vào README mục **"Nghiên cứu liên quan"** (người dùng yêu cầu: nguồn tham khảo cho 3 hướng mô hình đã có
+   người dùng cho phân loại độ chín). Danh sách ĐÃ XÁC MINH qua Crossref / trang gốc:
+   - *Màu + SVM:* Pardede, J., Husada, M. G., Hermana, A. N., & Rumapea, S. A. (2019). Fruit Ripeness Based on RGB, HSV,
+     HSL, L\*a\*b\* Color Feature Using SVM. *ICoSNIKOM 2019*, 1–5. doi:10.1109/ICoSNIKOM48755.2019.9111486
+   - *Thống kê histogram (mean, skewness, energy, smoothness) + Naive Bayes/SVM, 6 mức chín:* Kosasih, R., Sudaryanto, S.,
+     & Fahrurozi, A. (2023). *IJAAS*, 12(4), 317–326. doi:10.11591/ijaas.v12.i4.pp317-326 (NB tốt nhất 86,67%)
+   - *Màu / LBP / HOG + NB, LDA, SVM, 4 mức chín:* Zhuang, J., Hou, C., Tang, Y., He, Y., Guo, Q., Miao, A., Zhong, Z.,
+     & Luo, S. (2019). Assessment of External Properties for Identifying Banana Fruit Maturity Stages Using Optical
+     Imaging Techniques. *Sensors*, 19(13), 2910. doi:10.3390/s19132910 (HOG+SVM 82,6%; màu+SVM 99,2%)
+   - *ResNet transfer learning:* Yang, L., Cui, B., Wu, J., Xiao, X., Luo, Y., Peng, Q., & Zhang, Y. (2024). Automatic
+     Detection of Banana Maturity—Application of Image Recognition in Agricultural Production. *Processes*, 12(4), 799.
+     doi:10.3390/pr12040799 (ResNet34/101, VGG16/19; ResNet101 99,2%)
+   - *ResNet-50 (chuối lành / lỗi, không phải độ chín):* Helwan, A., Ma'aitah, M. K. S., Abiyev, R. H., Uzelaltinbulat, S.,
+     & Sonyel, B. (2021). Deep Learning Based on Residual Networks for Automatic Sorting of Bananas.
+     *Journal of Food Quality*, 2021, 5516368. doi:10.1155/2021/5516368
+   - *CNN đơn giản, dataset thứ 3:* Chuquimarca et al. (2023), VISAPP, doi:10.5220/0011654600003417 (đã có trong README)
+   - *Survey:* Rizzo, M., Marcuzzo, M., Zangari, A., Gasparetto, A., & Albarelli, A. (2023). Fruit ripeness
+     classification: A survey. *Artificial Intelligence in Agriculture*, 7, 44–57. doi:10.1016/j.aiia.2023.02.004
+   - CHƯA xác minh, đừng ghi nếu chưa kiểm tra: Mazen & Nashat (2019) ANN, *Arabian J. Sci. Eng.* 44, 6901,
+     doi:10.1007/s13369-018-03695-5 (chỉ thấy qua trích dẫn gián tiếp).
+   - **Grad-CAM cho độ chín chuối: chưa tìm được bài peer-reviewed nào.** Ghi rõ là chưa có nếu không tìm thêm được.
+4. Notebook được sinh bằng script tạm (scratchpad, có thể đã mất). Sửa notebook trực tiếp cũng được.

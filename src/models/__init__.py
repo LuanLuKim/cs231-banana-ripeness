@@ -1,12 +1,12 @@
 """Mô hình. Mọi mô hình kế thừa ``BaseRipenessModel`` và được tạo qua ``build_model(name, **params)``.
 
 ========== ============================== ===============================
-name       lớp                            người phụ trách
+name       lớp                            trạng thái
 ========== ============================== ===============================
-svm_color  ColorHistogramSVM              Luân
-knn_color  ColorHistogramKNN (mốc)        Luân
-hog_svm    HogSVM                         Nguyên
-resnet18   ResNet18Classifier (+Grad-CAM) Quỳnh
+svm_color  ColorHistogramSVM              xong
+knn_color  ColorHistogramKNN (mốc)        xong
+hog_svm    HogSVM                         khung
+resnet18   ResNet18Classifier (+Grad-CAM) khung
 ========== ============================== ===============================
 
 Import lười (lazy) để người chỉ chạy SVM không cần torch.

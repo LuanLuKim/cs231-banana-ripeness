@@ -278,7 +278,7 @@ def run_grid(specs: dict | Iterable[dict], df: pd.DataFrame | None = None, data_
 
 
 def load_experiments(path: str | Path, who: str | None = None) -> list[dict]:
-    """Đọc danh sách thí nghiệm từ YAML (``configs/experiments.yaml``). ``who``: ``luan``/``nguyen``/``quynh``."""
+    """Đọc danh sách thí nghiệm từ YAML (``configs/experiments.yaml``). ``who``: ``color_svm``/``hog_svm``/``resnet18``."""
     import yaml
     data = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
     exps = data.get("experiments", data)
