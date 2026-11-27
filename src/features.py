@@ -72,6 +72,24 @@ def extract_color_features(df: pd.DataFrame, space: str = "rgb", bins: int = 16,
     return np.stack(rows)
 
 
+def _all_variants(image_path, mask_path, spaces, use_mask, bins):
+    rgb, mask = read_rgb(image_path), read_mask(mask_path)
+    return [color_features(rgb, mask if m else None, s, bins) for s in spaces for m in use_mask]
+
+
+def extract_all_color_features(df: pd.DataFrame, spaces=("rgb", "hsv"), use_mask=(True, False), bins: int = 16,
+                               n_jobs: int = 16) -> dict:
+    """Đọc mỗi ảnh 1 lần, tính mọi tổ hợp (không gian màu, có / không mask).
+    Trả về dict {(space, use_mask): ma trận số ảnh x 66}. Nhanh hơn gọi ``extract_color_features`` nhiều lần.
+
+    Dùng ``n_jobs`` luồng (thread) đọc ảnh song song: trên Kaggle, đọc file từ ``/kaggle/input`` chậm (CPU phần lớn
+    ngồi chờ ổ đĩa), nên nhiều luồng cùng đọc nhanh hơn hẳn số process = số CPU."""
+    rows = Parallel(n_jobs=n_jobs, batch_size=64, prefer="threads", verbose=1)(
+        delayed(_all_variants)(i, m, spaces, use_mask, bins) for i, m in zip(df.image_path, df.mask_path))
+    keys = [(s, m) for s in spaces for m in use_mask]
+    return {k: np.stack([r[j] for r in rows]) for j, k in enumerate(keys)}
+
+
 def plot_color_features(image_path: str, mask_path: str, bins: int = 16, title: str = ""):
     """Minh hoạ cho slide: ảnh | ảnh sau tách nền | histogram RGB | histogram HSV (liền: trong mask, chấm: cả ảnh)."""
     import matplotlib.pyplot as plt
