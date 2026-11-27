@@ -103,6 +103,11 @@ def _from_dict(data: dict[str, Any]) -> Config:
     if unknown:
         raise KeyError(f"Khoá cấu hình không hợp lệ: {sorted(unknown)}")
     data = dict(data)
+    # chấp nhận cả Path lẫn str; lưu thành str để ghi được config_used.yaml
+    if data.get("output_dir") is not None:
+        data["output_dir"] = str(data["output_dir"])
+    if data.get("dataset_dirs"):
+        data["dataset_dirs"] = {k: str(v) for k, v in data["dataset_dirs"].items()}
     if isinstance(data.get("mask"), dict):
         data["mask"] = MaskConfig(**data["mask"])
     return Config(**data)

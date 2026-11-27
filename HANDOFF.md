@@ -5,10 +5,13 @@
 > Thư mục làm việc trên máy: `D:\Luan\Study\CS231\DoAn\` (repo này nằm trong đó).
 > GitHub: **https://github.com/LuanLuKim/cs231-banana-ripeness** (public). Teammate có quyền write.
 > Commit đứng tên **LuanLuKim <kimluanlu95@gmail.com>**, không thêm co-author.
-> **Phạm vi Claude:** chỉ viết code phần `color_svm` (histogram màu + SVM/KNN); phần HOG và ResNet18 chỉ là khung (`TODO(hog)`, `TODO(resnet18)`).
+> **Phạm vi Claude:** chỉ viết code phần `color_svm` (histogram màu + SVM/KNN). Phần HOG do người phụ trách HOG tự làm
+> (đã xong); ResNet18 vẫn là khung (`TODO(resnet18)`).
+> **Notebook:** người dùng muốn TỰ sửa notebook. Claude chỉ hướng dẫn, không sửa / commit notebook khi chưa được nhờ.
 >
 > **Quan trọng:** máy và GitHub chỉ giữ CODE. Mọi lần chạy thật (preprocessing, train) đều chạy trên **Kaggle**:
-> notebook Kaggle `git clone` repo → `sys.path.insert(0, 'cs231-banana-ripeness/src')` → import và gọi.
+> cell đầu notebook `!git clone` repo vào `/tmp/code` → `sys.path.insert(0, "/tmp/code")` → import và gọi.
+> Đường dẫn dữ liệu người dùng tự điền vào dict `PATH` trong notebook; tham số nằm ở `configs/*.yaml`.
 > Không tải dataset về máy, không chạy train trên máy. Trên máy chỉ chạy `pytest` (dữ liệu giả).
 
 ## 1. Bối cảnh
@@ -64,8 +67,8 @@
 | `experiment.py` | xong: `run_experiment`, `run_grid` (resume, bỏ lần đã chạy), `load_results` (gộp mọi result.json), `summarize_runs` (std giữa seed), `compare_table`, `plot_comparison`, `best_run` (chọn theo val), `prediction_grid` |
 | `configs/experiments.yaml` | xong: color_svm = 8 SVM + 4 KNN; hog_svm/resnet18 = ví dụ |
 | `scripts/train.py`, `scripts/compare.py` | xong |
-| `notebooks/` `preprocessing`, `svm_color_histogram`, `hog_svm_kaggle`, `resnet18_gradcam`, `compare_results` | xong (`svm_color_histogram`, `compare_results` đã chạy thử trên dữ liệu giả); `eda` + `legacy/` chép từ notebook cũ |
-| `tests/` | **15 test pass** (`pytest -q`, ~1.5 phút) |
+| `notebooks/` `preprocessing`, `svm_color_histogram`, `hog_svm_kaggle`, `resnet18_gradcam`, `compare_results` | đang viết lại cho dễ đọc (xem mục 7); `hog_svm_kaggle` của người phụ trách HOG; `eda` + `legacy/` chép từ notebook cũ |
+| `tests/` | **18 test pass** (`MPLBACKEND=Agg pytest -q`, ~1 phút) |
 
 Output của preprocessing (`cfg.output_dir`):
 ```
@@ -106,22 +109,38 @@ mask_fallback, hue_thumb, hue_masked, md5, w, h, src_folder, src_path`.
 
 - Không commit ảnh/dữ liệu (`.gitignore`), chỉ commit code + `reports/*.csv|png` nhỏ.
 - Seed 42 ở mọi nơi. Tên biến/hàm tiếng Anh, chú thích và in ra màn hình bằng tiếng Việt.
-- Chạy test: `pytest -q` (dữ liệu giả, khoảng 1.5 phút). Trên máy dùng `.venv` (đã gitignore).
+- Chạy test: `MPLBACKEND=Agg pytest -q` (dữ liệu giả, khoảng 1 phút). Trên máy dùng `.venv` (đã gitignore).
+  Phải có `MPLBACKEND=Agg`: Tcl/Tk của Python trên máy này cài lỗi, matplotlib mặc định mở cửa sổ Tk thì 1 test hỏng.
+- Notebook viết đơn giản: cell 1 clone, cell 2 import, `PATH = {...}` để trống cho người dùng điền (có `assert`),
+  không tự tìm đường dẫn (`find_data_root`), mỗi cell một việc, mỗi bảng một cell, markdown giải thích ngắn.
+- Giữ `configs/*.yaml` + `src/config.py` (người dùng đã thử ghi cấu hình thẳng trong notebook rồi bỏ, 2026-11-27).
 
-## 7. ĐANG DỞ — phiên 2026-11-20 tạm dừng (đọc phần này trước)
+## 7. ĐANG DỞ — cập nhật 2026-11-27 (đọc phần này trước)
 
-**Trạng thái git:** commit cuối đã push là `ebf7d92` (README: nguồn 3 dataset + tài liệu phương pháp).
-Có thay đổi **CHƯA commit, CHƯA chạy test** (bỏ tên thành viên theo yêu cầu người dùng):
-- Bỏ tên người khỏi `.md`, code, YAML, notebook (giữ ID dataset Kaggle `anhnguyen7508/...` và URL repo).
-- Đổi khoá trong `configs/experiments.yaml`: `luan → color_svm`, `nguyen → hog_svm`, `quynh → resnet18`
-  (kéo theo notebook: `load_experiments(EXP, "<khoá>")`, `OWNER`; `tests/test_models.py`; `scripts/train.py --who`).
-- `TODO(Nguyên)` → `TODO(hog)`, `TODO(Quỳnh)` → `TODO(resnet18)`.
+**Trạng thái git:** code = `b333a95` + sửa `load_config` nhận `Path` (commit sau `95d2a2a`, cùng README / HANDOFF này).
+Lỗi gốc trên Kaggle: `output_dir=Path(...)` → `cfg.save` báo `RepresenterError` vì `yaml.safe_dump` không ghi được `PosixPath`;
+giờ `_from_dict` đổi `output_dir` và `dataset_dirs` sang `str`.
+- `54e139a`: bỏ tên thành viên; khoá `configs/experiments.yaml` là `color_svm` / `hog_svm` / `resnet18`.
+- `b333a95`: merge 8 commit HOG + SVM của người phụ trách HOG. Notebook `hog_svm.ipynb` cũ bị thay bằng
+  `hog_svm_kaggle.ipynb`: chạy độc lập (không dùng code repo), lưu kết quả ở `/kaggle/working/hog_svm/`,
+  **không** theo định dạng `results/<run>/result.json` → `compare_results` có thể chưa gộp được, cần báo người phụ trách HOG.
+  Cũng sửa 4 notebook còn lại: bỏ qua `%load_ext autoreload` khi lỗi (Kaggle Python 3.13 thiếu module `imp`).
+- `26b290b` (bỏ YAML, ghi cấu hình thẳng trong notebook) rồi `95d2a2a` (hoàn tác): người dùng thấy phiền, **giữ YAML**.
+
+**Notebook CHƯA commit:**
+- `preprocessing.ipynb`: người dùng đang tự sửa (cell clone + kiểm tra clone, `PATH` cho 3 dataset,
+  `load_config("/tmp/code/configs/kaggle.yaml", dataset_dirs=PATH, output_dir=OUTPUT_DIR)`).
+- `svm_color_histogram`, `compare_results`, `resnet18_gradcam`: Claude đã viết lại dạng đơn giản (cell 1 clone,
+  cell 2 import, `PATH = {...}` để trống, đọc `/tmp/code/configs/experiments.yaml`), đã chạy thử `svm_color_histogram`
+  trên dữ liệu giả không lỗi. Chờ người dùng đọc và tự chỉnh.
 
 Việc tiếp theo:
-1. `pytest -q` (dùng `.venv`), xem lại `git diff`, rồi commit + push (tác giả LuanLuKim <kimluanlu95@gmail.com>,
+1. Người dùng sửa xong notebook → commit + push (tác giả LuanLuKim <kimluanlu95@gmail.com>,
    KHÔNG co-author; push bằng `git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push`).
-2. Issue #1, #2 trên GitHub còn nhắc tên + `TODO(Nguyên)`/`TODO(Quỳnh)` + mục `nguyen`/`quynh`: sửa body cho khớp.
-3. Thêm vào README mục **"Nghiên cứu liên quan"** (người dùng yêu cầu: nguồn tham khảo cho 3 hướng mô hình đã có
+2. Báo người phụ trách HOG: kết quả `hog_svm_kaggle` cần lưu theo định dạng `results/<run>/result.json` để `compare_results` gộp được.
+3. Issue #1, #2 trên GitHub còn ghi tên thành viên, TODO theo tên người và khoá thí nghiệm cũ: sửa body cho khớp
+   (`TODO(hog)` / `TODO(resnet18)`, khoá `hog_svm` / `resnet18`).
+4. Thêm vào README mục **"Nghiên cứu liên quan"** (người dùng yêu cầu: nguồn tham khảo cho 3 hướng mô hình đã có
    người dùng cho phân loại độ chín). Danh sách ĐÃ XÁC MINH qua Crossref / trang gốc:
    - *Màu + SVM:* Pardede, J., Husada, M. G., Hermana, A. N., & Rumapea, S. A. (2019). Fruit Ripeness Based on RGB, HSV,
      HSL, L\*a\*b\* Color Feature Using SVM. *ICoSNIKOM 2019*, 1–5. doi:10.1109/ICoSNIKOM48755.2019.9111486
@@ -142,4 +161,4 @@ Việc tiếp theo:
    - CHƯA xác minh, đừng ghi nếu chưa kiểm tra: Mazen & Nashat (2019) ANN, *Arabian J. Sci. Eng.* 44, 6901,
      doi:10.1007/s13369-018-03695-5 (chỉ thấy qua trích dẫn gián tiếp).
    - **Grad-CAM cho độ chín chuối: chưa tìm được bài peer-reviewed nào.** Ghi rõ là chưa có nếu không tìm thêm được.
-4. Notebook được sinh bằng script tạm (scratchpad, có thể đã mất). Sửa notebook trực tiếp cũng được.
+5. Chạy `preprocessing.ipynb` rồi `svm_color_histogram.ipynb` trên Kaggle (mục 4).
