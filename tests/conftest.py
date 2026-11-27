@@ -50,6 +50,6 @@ def prepped(tmp_path_factory):
 
     root = tmp_path_factory.mktemp("fake")
     dirs = make_fake(root / "raw")
-    cfg = load_config(None, dataset_dirs=dirs, output_dir=str(root / "out"), num_workers=1)
+    cfg = load_config(dataset_dirs=dirs, output_dir=str(root / "out"), num_workers=1)
     res = run_preprocessing(cfg, verbose=False)
     return cfg, res

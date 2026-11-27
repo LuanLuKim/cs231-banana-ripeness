@@ -7,11 +7,15 @@ import pandas as pd
 import pytest
 
 from src.data import get_split, labels_of, load_manifest
-from src.experiment import (compare_table, expand_spec, load_experiments, load_results, load_run,
+from src.experiment import (compare_table, expand_spec, load_results, load_run,
                                         plot_comparison, prediction_grid, run_experiment, run_grid)
 from src.models import REGISTRY, BaseRipenessModel, build_model, get_model_class, load_model
 
-EXPERIMENTS = Path(__file__).resolve().parents[1] / "configs" / "experiments.yaml"
+# Danh sách thí nghiệm giống notebook svm_color_histogram
+COLOR_SVM_EXPERIMENTS = [
+    {"model": "svm_color", "kernel": ["linear", "rbf"], "space": ["rgb", "hsv"], "use_mask": [True, False], "bins": 16},
+    {"model": "knn_color", "space": ["rgb", "hsv"], "use_mask": [True, False], "bins": 16},
+]
 
 
 @pytest.fixture(scope="module")
@@ -26,14 +30,11 @@ def test_expand_spec():
     assert len(specs) == 4 and all(s["param_grid"] == {"C": [1]} for s in specs)
 
 
-def test_experiments_yaml_valid():
-    for who in ("color_svm", "hog_svm", "resnet18"):
-        specs = load_experiments(EXPERIMENTS, who)
-        assert specs
-        for s in specs:
-            for cfg in expand_spec({k: v for k, v in s.items() if k not in ("schemes", "seeds")}):
-                build_model(cfg.pop("model"), **cfg)          # tham số phải hợp lệ
-    assert len([c for s in load_experiments(EXPERIMENTS, "color_svm") for c in expand_spec(s)]) == 8 + 4
+def test_color_svm_experiments_valid():
+    cfgs = [c for s in COLOR_SVM_EXPERIMENTS for c in expand_spec(s)]
+    assert len(cfgs) == 8 + 4
+    for cfg in cfgs:
+        build_model(cfg.pop("model"), **cfg)          # tham số phải hợp lệ
 
 
 def test_svm_color_end_to_end(data, tmp_path):

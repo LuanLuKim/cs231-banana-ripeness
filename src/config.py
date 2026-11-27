@@ -1,13 +1,14 @@
 """Cấu hình chung cho toàn bộ dự án.
 
-Mọi tham số (đường dẫn, ngưỡng, seed, ánh xạ nhãn) nằm ở đây hoặc trong file YAML
-trong thư mục ``configs/``. Code và notebook KHÔNG hard-code các giá trị này.
+Giá trị cấu hình ghi trực tiếp trong notebook (dict ``CONFIG``) rồi truyền vào ``load_config``.
+File này chỉ định nghĩa tên tham số + giá trị mặc định, và báo lỗi khi gõ sai tên tham số.
 
 Ví dụ::
 
     from src.config import load_config
-    cfg = load_config("configs/kaggle.yaml")
-    cfg = load_config("configs/kaggle.yaml", output_dir="/tmp/out")   # ghi đè 1 trường
+    CONFIG = {"dataset_dirs": {"BananaID": "/kaggle/input/bananaid", ...},
+              "output_dir": "/kaggle/working/banana_preprocessed", "dup_thr": 6}
+    cfg = load_config(**CONFIG)      # tham số không ghi -> lấy mặc định bên dưới
 """
 from __future__ import annotations
 
@@ -108,10 +109,9 @@ def _from_dict(data: dict[str, Any]) -> Config:
     return Config(**data)
 
 
-def load_config(path: str | Path | None = None, **overrides: Any) -> Config:
-    """Đọc YAML (nếu có) rồi ghi đè bằng ``overrides``."""
-    data: dict[str, Any] = {}
-    if path is not None:
-        data = yaml.safe_load(Path(path).read_text(encoding="utf-8")) or {}
-    data.update({k: v for k, v in overrides.items() if v is not None})
-    return _from_dict(data)
+def load_config(**values: Any) -> Config:
+    """Tạo ``Config`` từ các giá trị truyền vào (thường là ``load_config(**CONFIG)`` trong notebook).
+
+    Giá trị ``None`` được bỏ qua (dùng mặc định). Tên tham số sai -> ``KeyError``.
+    """
+    return _from_dict({k: v for k, v in values.items() if v is not None})

@@ -34,12 +34,9 @@ Lưu ý khi báo cáo:
 ## Cấu trúc
 
 ```
-configs/
-  kaggle.yaml          đường dẫn 3 dataset trên Kaggle + tham số preprocessing
-  experiments.yaml     danh sách thí nghiệm theo phần (color_svm / hog_svm / resnet18)
 src/                   package Python: import bằng `from src.xxx import ...` (thêm THƯ MỤC GỐC repo vào sys.path)
-  config.py            định nghĩa tham số + giá trị mặc định (giá trị cụ thể nằm ở configs/*.yaml)
-  data.py              đọc manifest + ảnh + mask, find_data_root()
+  config.py            tên tham số + giá trị mặc định; giá trị thật ghi trong notebook (dict CONFIG)
+  data.py              đọc manifest + ảnh + mask
   preprocessing/       thu thập, loại trùng, chia tập, tách nền Otsu, lưu output
   features/            color_histogram.py, hog.py, cache.py
   models/              base.py (wrapper chung), svm_color.py, hog_svm.py,
@@ -54,48 +51,57 @@ tests/                 pytest trên dữ liệu giả
 
 ## Chạy trên Kaggle (hoặc Colab)
 
-Mọi lần chạy thật đều trên Kaggle. Notebook nào cũng mở đầu bằng cell setup tự `git clone` repo này vào `/tmp`
-(cần bật **Settings → Internet = On**).
+Mọi lần chạy thật đều trên Kaggle. Cell đầu của mỗi notebook clone code mới nhất từ GitHub
+(cần bật **Settings → Internet = On**):
 
-1. **Tiền xử lý (1 lần cho cả nhóm):** `notebooks/preprocessing.ipynb`, Add Input 3 dataset
-   (`anhnguyen7508/bananaid`, `anhnguyen7508/bananaimagebd`, `kimlunl/bananaripeness-github`).
-   Chạy hết → Save Version → Output → **New Dataset** (vd. `banana-preprocessed`).
-2. **Mỗi người chạy notebook của mình** (`svm_color_histogram`, `hog_svm_kaggle`, `resnet18_gradcam`) với Add Input = dataset ở bước 1.
-   Kết quả nằm ở `/kaggle/working/results/<run_name>/`. Chạy xong → Save Version.
-3. **So sánh:** `notebooks/compare_results.ipynb`, Add Input = output của 3 notebook mô hình.
-   `load_results()` gộp mọi `result.json` → bảng `mean ± std` cho slide.
-
-Sửa code → push lên GitHub → chạy lại cell setup (tự `git pull`) là notebook dùng code mới.
-
-**Không dùng git — upload thẳng code `.py`:** nén `src/` + `configs/` (+ `scripts/` nếu cần):
-
-```bash
-git archive --format=zip -o cs231-code.zip HEAD src configs scripts
+```python
+!rm -rf /tmp/code
+!git clone -q --depth 1 https://github.com/LuanLuKim/cs231-banana-ripeness.git /tmp/code
+import sys
+sys.path.insert(0, "/tmp/code")
 ```
 
-Kaggle → Datasets → New Dataset → upload `cs231-code.zip` (Kaggle tự giải nén). Trong notebook: Add Input
-dataset này cùng dataset output preprocessing. Cell setup tự tìm thư mục `src/` (package, có `__init__.py`) trong `/kaggle/input`
-(Colab: upload vào `/content`), chép sang `/tmp` rồi import; không cần Internet. Đổi code thì upload
-**New Version** của dataset code. Muốn ép một nguồn: đặt `CODE_SOURCE = "upload"` hoặc `"git"` trong cell setup.
+Không dùng Internet thì có thể upload `src/` thành một Kaggle Dataset
+(`git archive --format=zip -o cs231-code.zip HEAD src`), Add Input dataset đó rồi `sys.path.insert(0, "<thư mục chứa src/>")`.
+
+Đường dẫn dữ liệu **tự điền** vào dict `PATH` ở đầu notebook (xem cột Input của Kaggle). Chưa điền thì notebook báo lỗi.
+**Cấu hình ghi thẳng trong notebook**, không có file YAML:
+- preprocessing: dict `CONFIG` → `cfg = load_config(**CONFIG)` → `run_preprocessing(cfg)`.
+  Tham số không ghi thì lấy mặc định trong `src/config.py`; gõ sai tên tham số thì báo lỗi.
+- mô hình: list `EXPERIMENTS` → `run_grid(EXPERIMENTS, ...)`.
+
+1. **Tiền xử lý (1 lần cho cả nhóm):** `notebooks/preprocessing.ipynb`, Add Input 3 dataset
+   (`anhnguyen7508/bananaid`, `anhnguyen7508/bananaimagebd`, `kimlunl/bananaripeness-github`), điền `PATH`.
+   Chạy hết → Save Version → Output → **New Dataset** (vd. `banana-preprocessed`).
+2. **Mỗi người chạy notebook của mình** (`svm_color_histogram`, `hog_svm_kaggle`, `resnet18_gradcam`) với
+   Add Input = dataset ở bước 1, điền `PATH["data"]` = thư mục chứa `manifest.csv`.
+   Kết quả nằm ở `/kaggle/working/results/<run_name>/`. Chạy xong → Save Version.
+3. **So sánh:** `notebooks/compare_results.ipynb`, Add Input = output của các notebook mô hình, điền `PATH`.
+   `load_results(...)` gộp mọi `result.json` → bảng `mean ± std` cho slide.
+
+Sửa code → push lên GitHub → chạy lại cell clone là notebook dùng code mới.
 
 ## Dùng trong notebook
 
 ```python
-from src.data import find_data_root, load_manifest
-from src.experiment import run_experiment, run_grid, load_experiments, load_results, compare_table
+from src.data import load_manifest
+from src.experiment import run_experiment, run_grid, load_results, compare_table
 
-DATA_ROOT = find_data_root()                    # tự tìm manifest.csv trong /kaggle/input
-df = load_manifest(DATA_ROOT)
+PATH = {"data": "/kaggle/input/banana-preprocessed/banana_preprocessed", "results": "/kaggle/working/results"}
+df = load_manifest(PATH["data"])
 
 # 1 mô hình
-r = run_experiment("svm_color", df=df, data_root=DATA_ROOT, scheme="external", kernel="rbf", space="hsv")
+r = run_experiment("svm_color", df=df, data_root=PATH["data"], scheme="external", kernel="rbf", space="hsv")
 r.metrics["external"]["f1_macro"]; r.plot_confusion("external")
 
-# cả danh sách thí nghiệm trong configs/experiments.yaml
-res = run_grid(load_experiments("configs/experiments.yaml", "color_svm"), df=df, data_root=DATA_ROOT)
+# danh sách thí nghiệm: giá trị dạng list được thử mọi tổ hợp (2 x 2 x 2 = 8 cấu hình)
+EXPERIMENTS = [
+    {"model": "svm_color", "kernel": ["linear", "rbf"], "space": ["rgb", "hsv"], "use_mask": [True, False], "bins": 16},
+]
+run_grid(EXPERIMENTS, df=df, data_root=PATH["data"], results_dir=PATH["results"])
 
-# bảng chung của cả nhóm
-compare_table(load_results(), split="test", scheme="mixed")
+# bảng kết quả
+compare_table(load_results(PATH["results"]), split="test", scheme="mixed")
 ```
 
 Tên mô hình: `svm_color`, `knn_color`, `hog_svm`, `resnet18` (xem `models/__init__.py`).
@@ -121,13 +127,12 @@ results/<model>__<tag>__<scheme>__s<seed>/
 Kế thừa `BaseRipenessModel` (cài `fit`, `predict_proba` hoặc `predict`, `save`, `load`, `get_params`, `tag`),
 hoặc `ImageFeatureModel` nếu là đặc trưng thủ công + sklearn (chỉ cần `make_extractor`, `make_estimator`,
 `default_param_grid`). Đăng ký tên trong `models/__init__.py::REGISTRY`, khai báo thí nghiệm trong
-`configs/experiments.yaml`. Ví dụ hoàn chỉnh: `models/svm_color.py`.
+list `EXPERIMENTS` của notebook. Ví dụ hoàn chỉnh: `models/svm_color.py`.
 
 ## Chạy bằng dòng lệnh
 
 ```bash
-python scripts/preprocess.py --config configs/kaggle.yaml
-python scripts/train.py --who color_svm
+python scripts/preprocess.py --bananaid /kaggle/input/bananaid --bananaimagebd /kaggle/input/bananaimagebd     --github /kaggle/input/bananaripeness-github --output-dir /kaggle/working/banana_preprocessed
 python scripts/train.py --model svm_color --set kernel=linear,rbf space=hsv --schemes external
 python scripts/compare.py /kaggle/input /kaggle/working/results --out reports
 ```
@@ -136,7 +141,7 @@ python scripts/compare.py /kaggle/input /kaggle/working/results --out reports
 
 ```bash
 pip install -r requirements.txt
-pytest -q
+MPLBACKEND=Agg pytest -q
 ```
 
 ## Tài liệu tham khảo (phương pháp và code)

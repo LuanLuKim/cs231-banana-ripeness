@@ -277,18 +277,6 @@ def run_grid(specs: dict | Iterable[dict], df: pd.DataFrame | None = None, data_
     return records_to_frame(records)
 
 
-def load_experiments(path: str | Path, who: str | None = None) -> list[dict]:
-    """Đọc danh sách thí nghiệm từ YAML (``configs/experiments.yaml``). ``who``: ``color_svm``/``hog_svm``/``resnet18``."""
-    import yaml
-    data = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
-    exps = data.get("experiments", data)
-    if who is None:
-        return [s for v in exps.values() for s in v]
-    if who not in exps:
-        raise KeyError(f"Không có nhóm thí nghiệm '{who}'. Có: {list(exps)}")
-    return list(exps[who])
-
-
 # ---------------------------------------------------------------------------
 def load_run(run_dir: str | Path, with_predictions: bool = True) -> ExperimentResult:
     run_dir = Path(run_dir)
@@ -514,6 +502,6 @@ def prediction_grid(pred_df: pd.DataFrame, n: int = 8, true: str | None = None, 
     return fig
 
 
-__all__ = ["ExperimentResult", "run_experiment", "run_grid", "expand_spec", "load_experiments", "evaluate_split",
+__all__ = ["ExperimentResult", "run_experiment", "run_grid", "expand_spec", "evaluate_split",
            "load_run", "find_runs", "records_to_frame", "load_results", "summarize_runs", "best_run", "compare_table",
            "plot_comparison", "prediction_grid", "default_results_dir"]
