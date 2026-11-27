@@ -1,14 +1,13 @@
 """Chạy toàn bộ tiền xử lý: ``run_preprocessing(cfg)``.
 
-Gọi từ notebook::
+Gọi từ dòng lệnh::
 
-    from src.config import load_config
+    python scripts/preprocess.py --config configs/kaggle.yaml
+
+hoặc từ notebook::
+
     from src.preprocessing import run_preprocessing
-    result = run_preprocessing(load_config(**CONFIG))   # CONFIG: dict ghi trong notebook
-
-hoặc từ dòng lệnh::
-
-    python scripts/preprocess.py --bananaid ... --bananaimagebd ... --github ... --output-dir ...
+    result = run_preprocessing(load_config("configs/kaggle.yaml"))
 """
 from __future__ import annotations
 

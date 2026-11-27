@@ -1,0 +1,37 @@
+# Danh sách thí nghiệm của từng người. Notebook gọi:
+#   from src.experiment import load_experiments, run_grid
+#   res = run_grid(load_experiments("configs/experiments.yaml", "color_svm"), data_root=DATA_ROOT)
+#
+# Mỗi mục = 1 mô hình (khoá `model`, xem src/models/__init__.py) + tham số của nó.
+# Giá trị dạng list được tổ hợp hết (vd. 2 kernel x 2 không gian màu x 2 mask = 8 cấu hình).
+# `schemes` / `seeds` (tuỳ chọn) ghi đè mặc định của run_grid: schemes [mixed, external], seeds [42].
+# Tham số được chọn bằng GridSearchCV trên 5 fold theo nhóm của TẬP TRAIN (param_grid mặc định nằm trong code
+# của từng mô hình; muốn đổi thì thêm khoá `param_grid: {C: [...]}`).
+
+experiments:
+  # ---------------- histogram màu + SVM / KNN ----------------
+  color_svm:
+    - model: svm_color
+      kernel: [linear, rbf]
+      space: [rgb, hsv]
+      use_mask: [true, false]
+      bins: 16
+    - model: knn_color          # mốc so sánh
+      space: [rgb, hsv]
+      use_mask: [true, false]
+      bins: 16
+
+  # ---------------- HOG + SVM ----------------
+  hog_svm:
+    - model: hog_svm
+      kernel: [linear, rbf]
+      color_mode: [gray, rgb]     # rgb = HOG riêng từng kênh R, G, B rồi nối
+      use_mask: [true, false]
+
+  # ---------------- ResNet18 + Grad-CAM (khung, người phụ trách tự sửa) ----------------
+  resnet18:
+    - model: resnet18
+      pretrained: true
+      epochs: 20
+      use_mask: false
+      seeds: [42, 43, 44]       # mạng nơ-ron: std lấy giữa các seed
