@@ -99,7 +99,10 @@ mask_fallback, hue_thumb, hue_masked, md5, w, h, src_folder, src_path`.
    đó là nhiều ảnh chụp **cùng một quả**. Pipeline mới sinh `reports/hash64_vs_256*.{csv,png}` và cảnh báo để xem tay.
    Kết luận ảnh hưởng trực tiếp đến độ tin cậy của kết quả test.
 2. **Kiểm định ngoài:** notebook gốc đưa BananaImageBD vào train, trái với slide 7. Đã thêm `split_external`.
-3. Slide ghi **"chia theo quả"** nhưng thực tế là chia theo nhóm ảnh gần trùng (không có ID quả). Nên sửa chữ trên slide.
+3. **Chia theo quả:** BananaID có ID quả trong tên file (`<Giống>_<Nhãn>_<Góc>_<ID>`, 490 quả × 4 góc). Trước đây chỉ gom
+   theo dHash nên 4 góc của 1 quả bị rải sang train/val/test (rò rỉ). Đã gom thêm theo `fruit_id`
+   (`dedup.fruit_ids`, `assign_groups(..., same_key)`) và assert trong `leakage_report`. **Cần chạy lại preprocessing
+   và cả 3 mô hình.** Hai dataset còn lại không có ID quả: slide ghi "chia theo quả (BananaID) / theo ảnh gần trùng (còn lại)".
 4. Slide chưa nhắc **BananaRipeness_GitHub** (≈3462 ảnh, hơn nửa dữ liệu). Ánh xạ Class A–D → 4 mức là xấp xỉ.
    Ảnh GitHub **nền tối** (brightness ≈ 0.31), khác 2 dataset nền trắng. Cần xem `reports/mask_qa.png`: Otsu trên kênh S
    có thể kém ở dataset này. Nếu `mask_fallback` cao thì báo lại.

@@ -7,8 +7,9 @@ Hai cách chia, lưu thành 2 cột trong manifest:
                  Nhóm nào có ảnh của BananaImageBD cũng đưa cả nhóm sang ``external`` để không rò rỉ.
                  Phần còn lại chia train/val/test như trên.
 
-Lưu ý khi báo cáo: "chia theo nhóm" ở đây là nhóm ảnh gần trùng theo dHash, KHÔNG phải
-theo ID từng quả chuối (các dataset không cung cấp ID quả).
+Lưu ý khi báo cáo: "nhóm" = ảnh gần trùng theo dHash, cộng thêm 4 góc chụp của cùng 1 quả với
+BananaID (ID quả lấy từ tên file). BananaImageBD và BananaRipeness_GitHub không có ID quả nên chỉ
+chống rò rỉ được bằng dHash.
 """
 from __future__ import annotations
 
@@ -74,11 +75,14 @@ def assign_cv_folds(df: pd.DataFrame, split: pd.Series, cfg: Config) -> np.ndarr
 
 def leakage_report(df: pd.DataFrame, split: pd.Series, H: np.ndarray, cfg: Config,
                    scheme: str) -> pd.DataFrame:
-    """Kiểm chứng không rò rỉ: mỗi nhóm/MD5 chỉ ở 1 split, và khoảng cách dHash nhỏ nhất
+    """Kiểm chứng không rò rỉ: mỗi nhóm / MD5 / quả chỉ ở 1 split, và khoảng cách dHash nhỏ nhất
     từ ảnh val/test/external tới train phải > ``group_thr``."""
     tmp = pd.DataFrame({"group": df.group, "md5": df.md5, "split": split})
     assert (tmp.groupby("group")["split"].nunique() == 1).all(), f"[{scheme}] nhóm nằm ở 2 split!"
     assert (tmp.groupby("md5")["split"].nunique() == 1).all(), f"[{scheme}] MD5 nằm ở 2 split!"
+    if "fruit_id" in df:
+        fr = pd.DataFrame({"fruit": df.fruit_id, "split": split}).dropna(subset=["fruit"])
+        assert (fr.groupby("fruit")["split"].nunique() == 1).all(), f"[{scheme}] 1 quả nằm ở 2 split!"
     train = np.flatnonzero((split == "train").to_numpy())
     nn = NearestNeighbors(n_neighbors=1, metric="hamming", algorithm="brute").fit(H[train])
     rows = []

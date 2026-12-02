@@ -6,9 +6,12 @@ Quy tắc (giữ nguyên notebook gốc):
 - MD5 trùng cùng nhãn: giữ 1.
 - dHash gần giống (<= ``dup_thr`` bit) VÀ cùng nhãn: giữ 1 ảnh độ phân giải cao nhất.
 - dHash gần giống nhưng KHÁC nhãn: không tự xoá, xuất ra để xem tay.
-- Gom nhóm (<= ``group_thr`` bit, bất kể nhãn): mọi ảnh trong 1 nhóm nằm cùng 1 split.
+- Gom nhóm (<= ``group_thr`` bit, bất kể nhãn) HOẶC cùng ID quả (BananaID): mọi ảnh trong 1 nhóm nằm cùng 1 split.
 """
 from __future__ import annotations
+
+import re
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -113,8 +116,31 @@ class Deduplicator:
         return pd.DataFrame(columns=["dataset", "src_path", "label", "md5", "reason"])
 
 
-def assign_groups(H: np.ndarray, group_thr: int) -> np.ndarray:
+# BananaID đặt tên ảnh "<Giống>_<Nhãn>_<Góc>_<ID>.jpg" (vd. Saba_Overripe_Bottom_0010.jpg):
+# 490 quả x 4 góc (Top/Bottom/Left/Right). Giống + nhãn + ID = 1 quả.
+FRUIT_ID_RE = re.compile(r"^([A-Za-z]+)_(.+?)_(?:top|bottom|left|right)_(\d+)$", re.IGNORECASE)
+
+
+def fruit_ids(df: pd.DataFrame, dataset: str = "BananaID") -> pd.Series:
+    """ID quả lấy từ tên file của ``dataset``; NaN với ảnh của dataset khác hoặc tên không khớp mẫu."""
+    out = pd.Series(np.nan, index=df.index, dtype=object)
+    for i in np.flatnonzero(df["dataset"].to_numpy() == dataset):
+        m = FRUIT_ID_RE.match(Path(df["src_path"].iat[i]).stem)
+        if m:
+            out.iat[i] = f"{dataset}|{m[1].lower()}|{m[2].lower()}|{int(m[3])}"
+    return out
+
+
+def assign_groups(H: np.ndarray, group_thr: int, same_key: pd.Series | None = None) -> np.ndarray:
+    """Nhóm = ảnh gần trùng (dHash <= ``group_thr`` bit) HỢP với ảnh có cùng ``same_key`` (vd. ID quả).
+
+    ``same_key`` cùng thứ tự với ``H``; NaN = không ràng buộc.
+    """
     I, J, _ = hamming_pairs(H, group_thr)
+    if same_key is not None:
+        k = pd.Series(np.asarray(same_key, dtype=object)).dropna()
+        first = k.index.to_series().groupby(k).transform("first").to_numpy()
+        I, J = np.r_[I, first], np.r_[J, k.index.to_numpy()]
     return components(len(H), I, J)
 
 

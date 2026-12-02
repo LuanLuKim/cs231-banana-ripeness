@@ -28,7 +28,9 @@ doi:10.5220/0011654600003417.
 
 Lưu ý khi báo cáo:
 - Ánh xạ nhãn giữa 3 dataset là **xấp xỉ**, nhất là Class A–D của dataset thứ 3 (`src/config.py::DEFAULT_LABEL_MAPPING`).
-- Không có ID từng quả chuối. "Chia theo nhóm" nghĩa là chia theo nhóm ảnh gần trùng (dHash), không phải theo quả.
+- "Chia theo nhóm" = nhóm ảnh gần trùng (dHash) **cộng** 4 góc chụp của cùng 1 quả với BananaID (ID quả lấy từ tên
+  file `<Giống>_<Nhãn>_<Góc>_<ID>`, 490 quả × 4 góc; cột `fruit_id` trong manifest). BananaImageBD và
+  BananaRipeness_GitHub không có ID quả nên chỉ tách được ảnh gần trùng, không đảm bảo tách theo quả.
 - Số ảnh sau khi loại trùng xem trong `reports/summary_before_after.csv` (output preprocessing).
 
 ## Cấu trúc
@@ -112,7 +114,8 @@ compare_table(load_results(PATH["results"]), split="test", scheme="mixed")
 Tên mô hình: `svm_color`, `knn_color`, `hog_svm`, `resnet18` (xem `models/__init__.py`).
 
 **Cách chia (`scheme`):** `mixed` = gộp 3 dataset rồi chia train/val/test; `external` = train/val/test từ
-BananaID + GitHub, BananaImageBD làm tập **kiểm định ngoài**. Chia theo nhóm ảnh gần trùng (dHash), không có rò rỉ.
+BananaID + GitHub, BananaImageBD làm tập **kiểm định ngoài**. Chia theo nhóm (ảnh gần trùng dHash + cùng quả với
+BananaID); `leakage_report` assert không nhóm / MD5 / quả nào nằm ở 2 split.
 
 **Chọn tham số:** GridSearchCV trên 5 fold theo nhóm của **tập train** (`cv_fold_<scheme>`), scoring macro-F1.
 **Std:** bootstrap 1000 lần trên tập đánh giá; std 5 fold CV; std giữa các seed (ResNet).

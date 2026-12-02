@@ -24,7 +24,7 @@ import pandas as pd
 
 from ..config import Config
 from .collect import collect_images, compare_with_eda, read_fingerprints, tqdm
-from .dedup import Deduplicator, assign_groups, hash64_comparison
+from .dedup import Deduplicator, assign_groups, fruit_ids, hash64_comparison
 from .reports import mask_qa_grid, pair_grid
 from .segmentation import otsu_mask
 from .split import assign_cv_folds, leakage_report, split_external, split_mixed
@@ -160,13 +160,19 @@ def run_preprocessing(cfg: Config, verbose: bool = True) -> PreprocessResult:
     removed.to_csv(rep / "removed_images.csv", index=False)
     say(f"[3] Sau loại trùng: {len(df)} ảnh")
 
-    # ---- 4. nhóm --------------------------------------------------------
-    df["group"] = assign_groups(H, cfg.group_thr)
+    # ---- 4. nhóm: ảnh gần trùng (dHash) + 4 góc của cùng 1 quả (BananaID) ----
+    df["fruit_id"] = fruit_ids(df)
+    n_bid = int((df.dataset == "BananaID").sum())
+    n_noid = n_bid - int(df.fruit_id.notna().sum())
+    if n_noid:
+        warns.append(f"BananaID: {n_noid}/{n_bid} ảnh không tách được ID quả từ tên file, chỉ gom theo dHash")
+    df["group"] = assign_groups(H, cfg.group_thr, df["fruit_id"])
     gsize = df.group.value_counts()
     if gsize.iloc[0] / len(df) > 0.03:
         warns.append(f"Nhóm lớn nhất có {gsize.iloc[0]} ảnh ({gsize.iloc[0] / len(df):.1%}), "
                      f"có thể do nối chuỗi A~B~C. Hạ group_thr (đang {cfg.group_thr}).")
-    say(f"[4] {gsize.size} nhóm, nhóm lớn nhất {gsize.iloc[0]} ảnh")
+    say(f"[4] {gsize.size} nhóm, nhóm lớn nhất {gsize.iloc[0]} ảnh; "
+        f"BananaID: {df.fruit_id.nunique()} quả ({n_bid - n_noid}/{n_bid} ảnh có ID)")
 
     # ---- 5. chia tập ----------------------------------------------------
     schemes = {"mixed": split_mixed(df, cfg)}
@@ -249,7 +255,7 @@ def run_preprocessing(cfg: Config, verbose: bool = True) -> PreprocessResult:
                                                    aggfunc="count")).fillna(0).astype(int)
     tables["summary_before_after"] = summary
 
-    cols = ["image_id", "dataset", "label", "label_idx", "raw_label", "image_path", "mask_path", "group"]
+    cols = ["image_id", "dataset", "label", "label_idx", "raw_label", "image_path", "mask_path", "group", "fruit_id"]
     cols += [c for n in schemes for c in (f"split_{n}", f"cv_fold_{n}")]
     cols += ["mask_area", "mask_threshold", "mask_fallback", "hue_thumb", "hue_masked",
              "md5", "w", "h", "src_folder", "src_path"]

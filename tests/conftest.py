@@ -19,6 +19,9 @@ FAKE = {
 }
 
 
+VIEWS = ("Top", "Bottom", "Left", "Right")
+
+
 def make_fake(root: Path, n_per_class: int = 30, seed: int = 0) -> dict:
     rng = np.random.default_rng(seed)
     dirs = {}
@@ -38,7 +41,10 @@ def make_fake(root: Path, n_per_class: int = 30, seed: int = 0) -> dict:
                 for _ in range(6):
                     p = (int(rng.integers(0, 300)), int(rng.integers(0, 200)))
                     cv2.circle(img, p, int(rng.integers(3, 12)), [int(x) for x in rng.integers(150, 240, 3)], -1)
-                cv2.imwrite(str(d / f"{i}.jpg"), cv2.cvtColor(img, cv2.COLOR_RGB2BGR))
+                # BananaID thật đặt tên <Giống>_<Nhãn>_<Góc>_<ID>: 4 góc / quả
+                name = (f"Mas_{folder.replace(' ', '_')}_{VIEWS[i % 4]}_{i // 4 + 1:04d}.jpg"
+                        if ds == "BananaID" else f"{i}.jpg")
+                cv2.imwrite(str(d / name), cv2.cvtColor(img, cv2.COLOR_RGB2BGR))
     return dirs
 
 
