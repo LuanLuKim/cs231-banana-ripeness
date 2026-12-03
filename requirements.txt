@@ -2,6 +2,7 @@ numpy
 pandas
 opencv-python-headless
 scikit-learn
+scipy
 scikit-image
 matplotlib
 joblib
