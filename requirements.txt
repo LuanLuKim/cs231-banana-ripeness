@@ -2,11 +2,9 @@ numpy
 pandas
 opencv-python-headless
 scikit-learn
-scikit-image
 scipy
+scikit-image
 matplotlib
-pyyaml
-tqdm
 joblib
 pytest
 # chỉ cần cho ResNet18 + Grad-CAM
