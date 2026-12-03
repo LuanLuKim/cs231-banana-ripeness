@@ -2,11 +2,11 @@
 
 Ảnh một quả chuối → một trong 4 mức: `Unripe`, `Half_Ripe`, `Ripe`, `Overripe`.
 
-| Mô hình | Đặc trưng + bộ phân loại | Notebook | Trạng thái |
-|---|---|---|---|
-| `svm_color` | Histogram màu RGB / HSV (66 chiều) + SVM tuyến tính / RBF | `svm_color.ipynb` | xong code |
-| `hog_svm` | HOG (từng kênh R, G, B hoặc xám) + SVM tuyến tính / RBF | `hog_svm_kaggle.ipynb` | xong code |
-| `resnet18` | ResNet18 tiền huấn luyện + Grad-CAM | `resnet18.ipynb` | khung (`TODO`) |
+| Mô hình | Đặc trưng + bộ phân loại | Notebook (kèm README) |
+|---|---|---|
+| `svm_color` | Histogram màu RGB + 6 thống kê (66 chiều) + SVM tuyến tính / RBF | [`notebooks/svm_color/`](notebooks/svm_color/) |
+| `hog_svm` | HOG (ảnh xám hoặc màu, 1764 chiều) + SVM tuyến tính / RBF | [`notebooks/hog_svm/`](notebooks/hog_svm/) |
+| `resnet18` | ResNet18 tiền huấn luyện ImageNet, fine-tune + Grad-CAM | [`notebooks/resnet18/`](notebooks/resnet18/) |
 
 Cả 3 mô hình dùng **chung** dữ liệu đã tiền xử lý, chung cách chia, chung cách đánh giá, và lưu `results.csv`
 cùng định dạng, nên gộp được thành một bảng so sánh.
@@ -28,7 +28,9 @@ doi:10.5220/0011654600003417.
 
 Lưu ý khi báo cáo:
 - Ánh xạ nhãn giữa 3 dataset là **xấp xỉ**, nhất là Class A–D của dataset thứ 3 (`LABEL_MAP` trong `src/preprocess.py`).
-- Không có ID từng quả chuối. "Chia theo nhóm" nghĩa là chia theo nhóm ảnh gần trùng (dHash), không phải theo quả.
+- "Chia theo nhóm" = nhóm ảnh gần trùng (dHash) **cộng** 4 góc chụp của cùng 1 quả với BananaID (ID quả lấy từ tên
+  file `<Giống>_<Nhãn>_<Góc>_<ID>`, 490 quả × 4 góc; cột `fruit_id` trong manifest). BananaImageBD và
+  BananaRipeness_GitHub không có ID quả nên chỉ tách được ảnh gần trùng, không đảm bảo tách theo quả.
 
 ## Cấu trúc
 
@@ -39,16 +41,16 @@ src/
   evaluate.py       độ đo, std bootstrap, ma trận nhầm lẫn, định dạng results.csv chung
 notebooks/
   preprocessing.ipynb    chạy 1 lần cho cả nhóm → Kaggle Dataset dùng chung
-  svm_color.ipynb        histogram màu + SVM
-  hog_svm_kaggle.ipynb   HOG + SVM
-  resnet18.ipynb         ResNet18 + Grad-CAM (khung)
+  svm_color/             svm_color.ipynb + README.md   histogram màu + SVM
+  hog_svm/               hog_svm.ipynb + README.md     HOG + SVM
+  resnet18/              resnet18.ipynb + README.md    ResNet18 fine-tune + Grad-CAM
   compare.ipynb          gộp results.csv của 3 mô hình → bảng cho slide
   eda.ipynb              khám phá dữ liệu ban đầu
-tests/test_pipeline.py   chạy thử cả chuỗi trên dữ liệu giả
 ```
 
-Code trong `src/` chỉ là các hàm nhận tham số và trả kết quả. **Tham số ghi ở đầu mỗi notebook** (biến viết hoa),
-không có file cấu hình riêng. Phần huấn luyện viết thẳng trong notebook.
+Code trong `src/` chỉ là các hàm dùng chung (đọc dữ liệu, đặc trưng màu, đánh giá). **Tham số ghi ở đầu mỗi notebook**
+(biến viết hoa), không có file cấu hình riêng. Phần huấn luyện viết thẳng trong notebook. 3 notebook mô hình có cùng
+bố cục: tham số → đọc dữ liệu → đặc trưng → huấn luyện → kết quả → cấu hình tốt nhất theo val → phân tích lỗi.
 
 ## Chạy trên Kaggle
 
@@ -65,8 +67,10 @@ Sửa code → push lên GitHub → chạy lại cell này là dùng code mới 
 
 1. **`preprocessing.ipynb`** (1 lần cho cả nhóm): Add Input 3 dataset ở bảng trên, điền `DATASET_DIRS`, Run All.
    Save Version → tab Output → **New Dataset** (vd. `banana-preprocessed`).
-2. **Notebook mô hình** (`svm_color`, `hog_svm_kaggle`, `resnet18`): Add Input = dataset ở bước 1,
+   **Sau khi đổi sang chia theo quả (BananaID), cần chạy lại preprocessing rồi chạy lại cả 3 mô hình.**
+2. **Notebook mô hình** (`svm_color`, `hog_svm`, `resnet18`): Add Input = dataset ở bước 1,
    điền `DATA_DIR` = thư mục chứa `manifest.csv`, Run All, Save Version. Mỗi notebook lưu `results.csv`.
+   ResNet18 cần GPU. Chi tiết trong README của từng notebook.
 3. **`compare.ipynb`**: Add Input = output của các notebook mô hình, điền `RESULT_FILES`, Run All.
 
 ## Cách làm
@@ -75,7 +79,8 @@ Sửa code → push lên GitHub → chạy lại cell này là dùng code mới 
 1. Thu thập ảnh, nhãn = tên thư mục cha (ánh xạ về 4 lớp), bỏ thư mục augmented / synthetic.
 2. Loại trùng: MD5 trùng khác nhãn → bỏ cả hai; MD5 trùng cùng nhãn → giữ 1;
    dHash 256 bit khác ≤ 6 bit cùng nhãn → giữ ảnh lớn nhất; gần giống nhưng khác nhãn → chỉ ghi ra để xem tay.
-3. Gom nhóm: ảnh khác ≤ 16 bit (bất kể nhãn) cùng nhóm; cả nhóm luôn nằm cùng 1 tập → không rò rỉ.
+3. Gom nhóm: ảnh khác ≤ 16 bit (bất kể nhãn) cùng nhóm, và 4 góc chụp của cùng 1 quả BananaID cùng nhóm;
+   cả nhóm luôn nằm cùng 1 tập → không rò rỉ (có assert: không nhóm / MD5 / quả nào nằm ở 2 tập).
 4. Chia theo nhóm, phân tầng theo (nhãn × dataset):
    - `mixed`: train ~5/7, val ~1/7, test ~1/7 trên cả 3 dataset;
    - `external`: BananaImageBD làm tập **kiểm định ngoài**, 2 dataset còn lại chia như trên;
@@ -84,18 +89,30 @@ Sửa code → push lên GitHub → chạy lại cell này là dùng code mới 
 
 **Chọn tham số:** GridSearchCV 5 fold theo nhóm **chỉ trên tập train**, scoring macro-F1.
 Cấu hình tốt nhất của mỗi mô hình chọn theo **val**, không theo test.
-**Độ lệch chuẩn:** bootstrap 1000 lần trên tập đánh giá (ResNet: thêm std giữa các seed).
+**Độ lệch chuẩn:** bootstrap 1000 lần trên tập đánh giá (ResNet: thêm std giữa 3 seed).
 
 **`results.csv`** (mọi notebook mô hình, xem `src/evaluate.py`): 1 dòng = (mô hình, cấu hình, cách chia, tập đánh giá),
 cột `model, config, scheme, split, n, accuracy, precision_macro, recall_macro, f1_macro`, các cột `*_std`,
 `f1_<lớp>`, `cm` (ma trận nhầm lẫn JSON).
 
-## Test (trên máy, dữ liệu giả)
+## Công trình liên quan về phân loại độ chín chuối
 
-```bash
-pip install -r requirements.txt
-MPLBACKEND=Agg pytest -q      # Agg: không mở cửa sổ khi vẽ hình
-```
+Các bài báo có cách làm tương tự 3 mô hình của nhóm (chi tiết so sánh trong README của từng notebook):
+
+| Mô hình của nhóm | Bài báo có cách làm tương tự |
+|---|---|
+| `svm_color` (màu + SVM) | [R1] Mendoza & Aguilera (2004); [R2] Mazen & Nashat (2019); [R3] Zhu & Spachos (2021) |
+| `hog_svm` (HOG + SVM) | [R4] Zhuang et al. (2019) |
+| `resnet18` (CNN, học chuyển giao) | [R5] Saranya et al. (2021); [R6] Chuquimarca et al. (2023) |
+| Tổng quan | [R7] Baglat et al. (2023) |
+
+- [R1] Mendoza, F., & Aguilera, J. M. (2004). Application of image analysis for classification of ripening bananas. *Journal of Food Science*, 69(9), E471–E477.
+- [R2] Mazen, F. M. A., & Nashat, A. A. (2019). Ripeness classification of bananas using an artificial neural network. *Arabian Journal for Science and Engineering*, 44(8), 6901–6910. doi:10.1007/s13369-018-03695-5
+- [R3] Zhu, L., & Spachos, P. (2021). Support vector machine and YOLO for a mobile food grading system. *Internet of Things*, 100359. doi:10.1016/j.iot.2021.100359 (arXiv:2101.01418)
+- [R4] Zhuang, J., Hou, C., Tang, Y., He, Y., Guo, Q., Miao, A., Zhong, Z., & Luo, S. (2019). Assessment of external properties for identifying banana fruit maturity stages using optical imaging techniques. *Sensors*, 19(13), 2910. doi:10.3390/s19132910
+- [R5] Saranya, N., Srinivasan, K., & Pravin Kumar, S. K. (2021). Banana ripeness stage identification: a deep learning approach. *Journal of Ambient Intelligence and Humanized Computing*. doi:10.1007/s12652-021-03267-w
+- [R6] Chuquimarca, L. E., Vintimilla, B. X., & Velastin, S. A. (2023). Banana ripeness level classification using a simple CNN model trained with real and synthetic datasets. *VISIGRAPP 2023 — VISAPP*, 536–543. doi:10.5220/0011654600003417
+- [R7] Baglat, P., Hayat, A., Mendonça, F., Gupta, A., Mostafa, S. S., & Morgado-Dias, F. (2023). Non-destructive banana ripeness detection using shallow and deep learning: A systematic review. *Sensors*, 23(2), 738. doi:10.3390/s23020738
 
 ## Tài liệu tham khảo (phương pháp và code)
 
@@ -108,11 +125,11 @@ Các phương pháp lấy từ những nguồn sau:
 | Chia tập | Chia theo nhóm, phân tầng theo (nhãn × dataset); 5 fold CV trên train | [9] (`StratifiedGroupKFold`) | `src/preprocess.py` |
 | Đưa ảnh về 224×224 | Pad vuông bằng lặp pixel biên + resize INTER_AREA | [10] | `src/preprocess.py` |
 | Tách nền | Ngưỡng Otsu trên kênh S của HSV, mở/đóng hình thái học, giữ thành phần liên thông lớn, lấp lỗ | [1], [2], [10] | `src/preprocess.py` |
-| Đặc trưng màu | Histogram từng kênh RGB / HSV + mô-men thống kê của histogram (mean, std, skewness, energy, smoothness, entropy) | [4], [2] | `src/features.py` |
-| Phân loại | SVM tuyến tính / RBF; chọn tham số bằng GridSearchCV theo fold nhóm, scoring macro-F1 | [5], [9] | `notebooks/svm_color.ipynb`, `hog_svm_kaggle.ipynb` |
-| Đặc trưng HOG | Histogram of Oriented Gradients | [6], [11] | `notebooks/hog_svm_kaggle.ipynb` |
-| CNN | ResNet18 tiền huấn luyện ImageNet, fine-tune | [7], [13], [12] | `notebooks/resnet18.ipynb` |
-| Giải thích | Grad-CAM | [8] | `notebooks/resnet18.ipynb` |
+| Đặc trưng màu | Histogram từng kênh RGB + mô-men thống kê của histogram (mean, std, skewness, energy, smoothness, entropy) | [4], [2] | `src/features.py` |
+| Phân loại | SVM tuyến tính / RBF; chọn tham số bằng GridSearchCV theo fold nhóm, scoring macro-F1 | [5], [9] | `notebooks/svm_color/`, `notebooks/hog_svm/` |
+| Đặc trưng HOG | Histogram of Oriented Gradients (`skimage.feature.hog`) | [6], [11] | `notebooks/hog_svm/` |
+| CNN | ResNet18 tiền huấn luyện ImageNet, fine-tune | [7], [13], [12] | `notebooks/resnet18/` |
+| Giải thích | Grad-CAM | [8] | `notebooks/resnet18/` |
 | Đánh giá | accuracy, precision / recall / F1 macro, ma trận nhầm lẫn; độ lệch chuẩn bootstrap | [14], [9] | `src/evaluate.py` |
 
 1. Otsu, N. (1979). A threshold selection method from gray-level histograms. *IEEE Transactions on Systems, Man, and Cybernetics*, 9(1), 62–66.

@@ -1,35 +1,40 @@
 """Tiền xử lý: ảnh gốc của 3 dataset -> ảnh 224x224 + mask + manifest.csv (dùng chung cho cả nhóm).
 
-Các bước của ``preprocess(...)``:
+Hàm chính ``preprocess(...)`` chạy lần lượt 6 bước:
 
-1. Thu thập: quét thư mục, nhãn = tên thư mục cha (ánh xạ về 4 lớp chung), bỏ ảnh augmented / synthetic.
-2. Vân tay: mỗi ảnh tính MD5 (trùng tuyệt đối) và dHash 16x16 = 256 bit (gần giống).
-3. Loại trùng:
-   - MD5 trùng mà khác nhãn -> bỏ hết (không biết nhãn nào đúng); MD5 trùng cùng nhãn -> giữ 1.
-   - dHash khác <= ``dup_thr`` bit và cùng nhãn -> giữ 1 ảnh độ phân giải cao nhất.
+1. Thu thập   : quét thư mục, nhãn = tên thư mục cha (ánh xạ về 4 lớp chung), bỏ ảnh augmented / synthetic.
+2. Vân tay    : mỗi ảnh tính MD5 (trùng y hệt) và dHash 16x16 = 256 bit (trông gần giống).
+3. Loại trùng :
+   - cùng MD5 nhưng khác nhãn -> bỏ hết (không biết nhãn nào đúng); cùng MD5, cùng nhãn -> giữ 1;
+   - dHash khác <= ``dup_thr`` bit và cùng nhãn -> giữ 1 ảnh độ phân giải cao nhất;
    - dHash gần giống nhưng khác nhãn -> KHÔNG tự xoá, ghi ra ``cross_label_pairs.csv`` để xem tay.
-4. Gom nhóm: ảnh khác nhau <= ``group_thr`` bit (bất kể nhãn) thuộc cùng 1 nhóm -> cả nhóm nằm cùng 1 tập.
+4. Gom nhóm   : 2 ảnh thuộc cùng 1 nhóm nếu
+   - dHash khác <= ``group_thr`` bit (bất kể nhãn), hoặc
+   - là 2 góc chụp của cùng 1 quả BananaID (ID quả lấy từ tên file ``<Giống>_<Nhãn>_<Góc>_<ID>``).
+   Cả nhóm luôn nằm cùng 1 tập -> không rò rỉ.
 5. Chia tập theo nhóm, phân tầng theo (nhãn, dataset):
-   - ``split_mixed``    : train ~5/7, val ~1/7, test ~1/7 trên cả 3 dataset.
-   - ``split_external`` : BananaImageBD = ``external`` (kiểm định ngoài), 2 dataset còn lại chia như trên.
+   - ``split_mixed``    : train ~5/7, val ~1/7, test ~1/7 trên cả 3 dataset;
+   - ``split_external`` : BananaImageBD = ``external`` (kiểm định ngoài), 2 dataset còn lại chia như trên;
    - ``cv_fold_*``      : 5 fold theo nhóm trên tập train (để chọn tham số), -1 với ảnh không thuộc train.
-   Kiểm tra: không nhóm / MD5 nào nằm ở 2 tập, ảnh val/test/external cách mọi ảnh train > ``group_thr`` bit.
-6. Lưu ảnh: pad thành hình vuông (lặp pixel biên, không méo quả) -> resize ``image_size`` -> PNG,
-   và mask tách nền Otsu trên kênh Saturation (HSV).
+6. Lưu ảnh    : pad thành hình vuông (lặp pixel biên, không méo quả) -> resize -> PNG,
+   và mask tách nền bằng ngưỡng Otsu trên kênh Saturation (HSV).
 
-"Nhóm" là nhóm ảnh gần trùng theo dHash, KHÔNG phải ID từng quả chuối (các dataset không có ID quả).
+BananaImageBD và BananaRipeness_GitHub không có ID quả nên chỉ tách được ảnh gần trùng, không đảm bảo tách theo quả.
 """
 from __future__ import annotations
 
 import hashlib
+import re
 from pathlib import Path
 
 import cv2
 import numpy as np
 import pandas as pd
 from joblib import Parallel, delayed
+from scipy import ndimage, sparse
+from scipy.sparse.csgraph import connected_components
 from sklearn.model_selection import StratifiedGroupKFold
-from sklearn.neighbors import NearestNeighbors
+from sklearn.neighbors import NearestNeighbors, radius_neighbors_graph
 
 CLASS_NAMES = ["Unripe", "Half_Ripe", "Ripe", "Overripe"]
 
@@ -45,32 +50,12 @@ LABEL_MAP = {
 EXCLUDED_DIRS = ["augmented", "augmentation", "synthetic", "varying illumination"]
 IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".bmp", ".tif", ".tiff", ".webp"}
 
-
-# ---------------------------------------------------------------------------
-# 1. Thu thập
-def collect_images(dataset_dirs: dict[str, str]) -> pd.DataFrame:
-    """Bảng ``dataset, src_path, raw_label, label`` của mọi ảnh độ chín gốc."""
-    rows = []
-    for dataset, root in dataset_dirs.items():
-        root = Path(root)
-        if not root.is_dir():
-            raise FileNotFoundError(f"{dataset}: không thấy thư mục {root}")
-        for p in sorted(root.rglob("*")):
-            if not p.is_file() or p.suffix.lower() not in IMAGE_EXTS:
-                continue
-            folders = [x.lower() for x in p.relative_to(root).parts[:-1]]
-            if any(ex in f for f in folders for ex in EXCLUDED_DIRS):
-                continue
-            raw = p.parent.name.lower().strip()
-            if raw in LABEL_MAP:
-                rows.append({"dataset": dataset, "src_path": str(p), "raw_label": raw, "label": LABEL_MAP[raw]})
-    if not rows:
-        raise RuntimeError("Không thu thập được ảnh nào, kiểm tra lại dataset_dirs")
-    return pd.DataFrame(rows)
+# BananaID đặt tên ảnh "<Giống>_<Nhãn>_<Góc>_<ID>", vd. Saba_Overripe_Bottom_0010.jpg (490 quả x 4 góc).
+FRUIT_NAME = re.compile(r"^([A-Za-z]+)_(.+?)_(?:top|bottom|left|right)_(\d+)$", re.IGNORECASE)
 
 
 # ---------------------------------------------------------------------------
-# 2. Vân tay
+# Đọc ảnh
 def read_rgb(path) -> np.ndarray:
     """Đọc ảnh thành RGB uint8 (đọc qua bytes để chạy được cả đường dẫn có dấu)."""
     bgr = cv2.imdecode(np.fromfile(str(path), np.uint8), cv2.IMREAD_COLOR)
@@ -84,135 +69,167 @@ def read_mask(path) -> np.ndarray:
     return cv2.imdecode(np.fromfile(str(path), np.uint8), cv2.IMREAD_GRAYSCALE) > 127
 
 
+# ---------------------------------------------------------------------------
+# 1. Thu thập
+def collect_images(dataset_dirs: dict[str, str]) -> pd.DataFrame:
+    """Bảng ``dataset, src_path, raw_label, label`` của mọi ảnh độ chín gốc."""
+    rows = []
+    for dataset, root in dataset_dirs.items():
+        root = Path(root)
+        if not root.is_dir():
+            raise FileNotFoundError(f"{dataset}: không thấy thư mục {root}")
+        for path in sorted(root.rglob("*")):
+            if not path.is_file() or path.suffix.lower() not in IMAGE_EXTS:
+                continue
+            folders = str(path.relative_to(root).parent).lower()
+            if any(word in folders for word in EXCLUDED_DIRS):
+                continue
+            raw_label = path.parent.name.lower().strip()
+            if raw_label in LABEL_MAP:
+                rows.append({"dataset": dataset, "src_path": str(path),
+                             "raw_label": raw_label, "label": LABEL_MAP[raw_label]})
+    if not rows:
+        raise RuntimeError("Không thu thập được ảnh nào, kiểm tra lại dataset_dirs")
+    return pd.DataFrame(rows)
+
+
+# ---------------------------------------------------------------------------
+# 2. Vân tay
 def dhash(gray: np.ndarray, size: int = 16) -> np.ndarray:
-    """dHash: thu nhỏ thành (size x size+1), so sánh từng cặp pixel kề nhau -> size*size bit."""
+    """dHash: thu nhỏ thành size x (size+1), so sánh từng cặp pixel kề nhau theo hàng -> size*size bit."""
     small = cv2.resize(gray, (size + 1, size), interpolation=cv2.INTER_AREA)
     return (small[:, 1:] > small[:, :-1]).flatten()
 
 
-def _fingerprint(path: str):
-    try:
-        data = Path(path).read_bytes()
-        bgr = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
-        if bgr is None:
-            return None
-        gray = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)
-        return hashlib.md5(data).hexdigest(), dhash(gray), bgr.shape[1], bgr.shape[0]
-    except Exception:
+def fingerprint(path: str):
+    """(md5, dHash, rộng, cao) của 1 ảnh; None nếu không đọc được."""
+    data = Path(path).read_bytes()
+    bgr = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
+    if bgr is None:
         return None
+    gray = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)
+    return hashlib.md5(data).hexdigest(), dhash(gray), bgr.shape[1], bgr.shape[0]
 
 
 # ---------------------------------------------------------------------------
 # 3-4. Loại trùng và gom nhóm
-def hamming_pairs(H: np.ndarray, max_bits: int):
-    """Mọi cặp (i, j) với i < j có số bit khác nhau <= ``max_bits``. Trả về (I, J, số bit)."""
-    if len(H) < 2:
-        e = np.array([], dtype=int)
-        return e, e, e
-    n_bits = H.shape[1]
-    nn = NearestNeighbors(radius=max_bits / n_bits + 1e-9, metric="hamming", algorithm="brute").fit(H)
-    dist, idx = nn.radius_neighbors(H)
-    I, J, D = [], [], []
-    for i, (d, nb) in enumerate(zip(dist, idx)):
-        keep = nb > i
-        I.append(np.full(int(keep.sum()), i))
-        J.append(nb[keep])
-        D.append(np.rint(d[keep] * n_bits).astype(int))
-    return np.concatenate(I), np.concatenate(J), np.concatenate(D)
+def near_pairs(H: np.ndarray, max_bits: int):
+    """Mọi cặp ảnh (I[k], J[k]), I < J, có dHash khác nhau <= ``max_bits`` bit."""
+    # khoảng cách "hamming" của sklearn = tỉ lệ bit khác nhau, nên bán kính = max_bits / số bit
+    graph = radius_neighbors_graph(H, radius=max_bits / H.shape[1] + 1e-9, metric="hamming")
+    I, J = sparse.triu(graph, k=1).nonzero()
+    return I, J
 
 
 def connected_groups(n: int, I: np.ndarray, J: np.ndarray) -> np.ndarray:
-    """Union-find: id nhóm cho n phần tử, nối các cặp (I[k], J[k])."""
-    parent = np.arange(n)
+    """Id nhóm cho n ảnh: 2 ảnh cùng nhóm nếu nối được với nhau qua các cặp (I[k], J[k])."""
+    graph = sparse.coo_matrix((np.ones(len(I)), (I, J)), shape=(n, n))
+    return connected_components(graph, directed=False)[1]
 
-    def find(x):
-        while parent[x] != x:
-            parent[x] = parent[parent[x]]
-            x = parent[x]
-        return x
 
-    for a, b in zip(I, J):
-        ra, rb = find(int(a)), find(int(b))
-        if ra != rb:
-            parent[rb] = ra
-    return np.array([find(i) for i in range(n)])
+def drop_rows(df, H, drop, reason, removed):
+    """Bỏ các dòng ``drop`` (mảng bool) khỏi df và H, ghi lại vào danh sách ``removed``."""
+    removed.append(df.loc[drop, ["dataset", "src_path", "label"]].assign(reason=reason))
+    return df[~drop].reset_index(drop=True), H[~drop]
 
 
 def remove_duplicates(df: pd.DataFrame, H: np.ndarray, dup_thr: int):
     """Trả về (df còn lại, H còn lại, bảng ảnh bị bỏ, bảng cặp gần giống khác nhãn)."""
     removed = []
 
-    def drop(mask, reason):
-        nonlocal df, H
-        removed.append(df.loc[mask, ["dataset", "src_path", "label"]].assign(reason=reason))
-        df, H = df[~mask].reset_index(drop=True), H[~mask]
+    # a. cùng MD5 nhưng khác nhãn: không biết nhãn nào đúng -> bỏ cả hai
+    md5_many_labels = (df.groupby("md5")["label"].transform("nunique") > 1).to_numpy()
+    df, H = drop_rows(df, H, md5_many_labels, "md5 trùng, khác nhãn", removed)
 
-    drop((df.groupby("md5")["label"].transform("nunique") > 1).to_numpy(), "md5 trùng, khác nhãn")
-    drop(df.duplicated("md5").to_numpy(), "md5 trùng, cùng nhãn")
+    # b. cùng MD5, cùng nhãn: giữ ảnh đầu tiên
+    df, H = drop_rows(df, H, df.duplicated("md5").to_numpy(), "md5 trùng, cùng nhãn", removed)
 
-    I, J, _ = hamming_pairs(H, dup_thr)
-    label = df["label"].to_numpy()
-    same = label[I] == label[J]
-    comp = connected_groups(len(df), I[same], J[same])
-    order = pd.DataFrame({"comp": comp, "area": (df.w * df.h).to_numpy()}).sort_values(
-        ["comp", "area"], ascending=[True, False], kind="stable")
-    keep = order.drop_duplicates("comp").index.to_numpy()
-    drop(~np.isin(np.arange(len(df)), keep), "gần giống, cùng nhãn")
+    # c. gần giống (<= dup_thr bit) và cùng nhãn: mỗi cụm giữ ảnh có độ phân giải lớn nhất
+    I, J = near_pairs(H, dup_thr)
+    labels = df["label"].to_numpy()
+    same_label = labels[I] == labels[J]
+    cluster = connected_groups(len(df), I[same_label], J[same_label])
+    by_size = pd.DataFrame({"cluster": cluster, "area": df.w * df.h}).sort_values("area", ascending=False)
+    keep = by_size.drop_duplicates("cluster").index
+    df, H = drop_rows(df, H, ~df.index.isin(keep), "gần giống, cùng nhãn", removed)
 
-    I, J, D = hamming_pairs(H, dup_thr)
-    label = df["label"].to_numpy()
-    cross = label[I] != label[J]
+    # d. gần giống nhưng khác nhãn: chỉ ghi ra để xem tay
+    I, J = near_pairs(H, dup_thr)
+    labels = df["label"].to_numpy()
+    cross = labels[I] != labels[J]
+    I, J = I[cross], J[cross]
     cross_pairs = pd.DataFrame({
-        "path_a": df.src_path.to_numpy()[I[cross]], "label_a": label[I[cross]],
-        "path_b": df.src_path.to_numpy()[J[cross]], "label_b": label[J[cross]], "hamming": D[cross]})
+        "path_a": df.src_path.to_numpy()[I], "label_a": labels[I],
+        "path_b": df.src_path.to_numpy()[J], "label_b": labels[J],
+        "hamming": (H[I] != H[J]).sum(axis=1)})
     return df, H, pd.concat(removed, ignore_index=True), cross_pairs
+
+
+def fruit_id(dataset: str, src_path: str):
+    """ID quả chuối "BananaID|giống|nhãn|số" lấy từ tên file. Dataset khác hoặc tên không khớp -> None."""
+    if dataset != "BananaID":
+        return None
+    m = FRUIT_NAME.match(Path(src_path).stem)
+    return f"BananaID|{m[1].lower()}|{m[2].lower()}|{int(m[3])}" if m else None
+
+
+def make_groups(df: pd.DataFrame, H: np.ndarray, group_thr: int) -> np.ndarray:
+    """Id nhóm: nối các cặp ảnh gần trùng (<= ``group_thr`` bit) và các ảnh cùng ``fruit_id``."""
+    I, J = near_pairs(H, group_thr)
+    # mỗi quả: nối ảnh đầu tiên với các ảnh còn lại của quả đó.
+    # .indices = vị trí dòng của từng quả; ảnh không có ID quả (None) bị groupby bỏ qua
+    for rows in df.groupby("fruit_id").indices.values():
+        I = np.append(I, np.full(len(rows) - 1, rows[0]))
+        J = np.append(J, rows[1:])
+    return connected_groups(len(df), I, J)
 
 
 # ---------------------------------------------------------------------------
 # 5. Chia tập
-def _first_fold(pool, strata, groups, n_splits, seed):
-    """Tách ``pool`` thành (phần còn lại, 1 fold ~ 1/n_splits) theo nhóm, phân tầng theo strata."""
+def take_one_fold(rows, strata, groups, n_splits, seed):
+    """Tách ``rows`` thành (phần còn lại, 1 phần ~1/n_splits): lấy fold đầu tiên của StratifiedGroupKFold."""
     sgkf = StratifiedGroupKFold(n_splits=n_splits, shuffle=True, random_state=seed)
-    rest, fold = next(sgkf.split(np.zeros(len(pool)), strata[pool], groups[pool]))
-    return pool[rest], pool[fold]
+    rest, fold = next(sgkf.split(rows, strata[rows], groups[rows]))
+    return rows[rest], rows[fold]
 
 
-def split_train_val_test(df: pd.DataFrame, pool: np.ndarray, seed: int) -> np.ndarray:
-    """Chia các dòng ``pool`` thành train / val / test (test ~1/7, val ~1/6 phần còn lại)."""
+def split_train_val_test(df: pd.DataFrame, rows: np.ndarray, seed: int) -> np.ndarray:
+    """Chia các dòng ``rows`` thành train / val / test: test = 1/7, val = 1/6 phần còn lại (~1/7 tổng)."""
     strata = (df.label + "|" + df.dataset).to_numpy()
     groups = df["group"].to_numpy()
-    rest, test = _first_fold(pool, strata, groups, 7, seed)
-    train, val = _first_fold(rest, strata, groups, 6, seed)
-    out = np.full(len(df), "", dtype=object)
-    out[train], out[val], out[test] = "train", "val", "test"
-    return out
+    rest, test = take_one_fold(rows, strata, groups, 7, seed)
+    train, val = take_one_fold(rest, strata, groups, 6, seed)
+    split = np.full(len(df), "", dtype=object)
+    split[train], split[val], split[test] = "train", "val", "test"
+    return split
 
 
 def cv_folds(df: pd.DataFrame, split: np.ndarray, seed: int, n_folds: int = 5) -> np.ndarray:
-    """Fold 0..4 cho ảnh train (theo nhóm), -1 cho ảnh khác."""
+    """Fold 0..4 cho ảnh train (theo nhóm, phân tầng theo nhãn x dataset), -1 cho ảnh khác."""
     folds = np.full(len(df), -1, dtype=int)
     train = np.flatnonzero(split == "train")
-    strata = (df.label + "|" + df.dataset).to_numpy()
+    strata = (df.label + "|" + df.dataset).to_numpy()[train]
+    groups = df["group"].to_numpy()[train]
     sgkf = StratifiedGroupKFold(n_splits=n_folds, shuffle=True, random_state=seed)
-    for k, (_, idx) in enumerate(sgkf.split(np.zeros(len(train)), strata[train], df["group"].to_numpy()[train])):
-        folds[train[idx]] = k
+    for k, (_, fold) in enumerate(sgkf.split(train, strata, groups)):
+        folds[train[fold]] = k
     return folds
 
 
 def check_no_leakage(df: pd.DataFrame, split: np.ndarray, H: np.ndarray, group_thr: int, name: str) -> pd.DataFrame:
-    """Báo lỗi nếu 1 nhóm / 1 MD5 nằm ở 2 tập, hoặc ảnh ngoài train gần giống ảnh train."""
-    tmp = pd.DataFrame({"group": df.group, "md5": df.md5, "split": split})
-    assert (tmp.groupby("group")["split"].nunique() == 1).all(), f"[{name}] có nhóm nằm ở 2 tập"
-    assert (tmp.groupby("md5")["split"].nunique() == 1).all(), f"[{name}] có MD5 nằm ở 2 tập"
-    train = np.flatnonzero(split == "train")
-    nn = NearestNeighbors(n_neighbors=1, metric="hamming", algorithm="brute").fit(H[train])
+    """Báo lỗi nếu 1 nhóm / 1 MD5 / 1 quả nằm ở 2 tập, hoặc ảnh ngoài train gần giống ảnh train."""
+    tmp = pd.DataFrame({"group": df.group, "md5": df.md5, "fruit": df.fruit_id, "split": split})
+    for col in ["group", "md5", "fruit"]:
+        assert (tmp.groupby(col)["split"].nunique() == 1).all(), f"[{name}] có {col} nằm ở 2 tập"
+
+    nn = NearestNeighbors(n_neighbors=1, metric="hamming").fit(H[split == "train"])
     rows = []
-    for part in ("val", "test", "external"):
-        idx = np.flatnonzero(split == part)
-        if len(idx):
-            d = nn.kneighbors(H[idx])[0][:, 0] * H.shape[1]
-            assert d.min() > group_thr, f"[{name}] {part} còn ảnh gần giống ảnh train"
-            rows.append({"cach_chia": name, "tap": part, "so_anh": len(idx), "bit_gan_train_nhat": int(d.min())})
+    for part in ["val", "test", "external"]:
+        if (split == part).any():
+            bits = nn.kneighbors(H[split == part])[0][:, 0] * H.shape[1]
+            assert bits.min() > group_thr, f"[{name}] tập {part} còn ảnh gần giống ảnh train"
+            rows.append({"cach_chia": name, "tap": part, "so_anh": int((split == part).sum()),
+                         "bit_gan_train_nhat": int(bits.min())})
     return pd.DataFrame(rows)
 
 
@@ -229,24 +246,23 @@ def pad_square(rgb: np.ndarray) -> np.ndarray:
 def otsu_mask(rgb: np.ndarray, min_area: float = 0.02, max_area: float = 0.95):
     """Tách nền bằng ngưỡng Otsu trên kênh Saturation (nền trắng / xám có S thấp, vỏ chuối S cao).
 
-    Kênh S -> làm mờ Gaussian 5x5 -> Otsu -> mở rồi đóng (elip 5x5) -> giữ thành phần liên thông
-    >= 10% thành phần lớn nhất -> lấp lỗ. Diện tích ngoài [min_area, max_area] -> coi là thất bại, dùng cả ảnh.
+    Các bước: kênh S -> làm mờ Gaussian 5x5 -> Otsu -> mở rồi đóng (elip 5x5) -> giữ các vùng liên thông
+    >= 10% vùng lớn nhất -> lấp lỗ. Diện tích ngoài [min_area, max_area] -> coi là thất bại, dùng cả ảnh.
     Trả về (mask uint8 0/255, có thất bại hay không).
     """
     s = cv2.GaussianBlur(cv2.cvtColor(rgb, cv2.COLOR_RGB2HSV)[..., 1], (5, 5), 0)
     _, m = cv2.threshold(s, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
-    k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
-    m = cv2.morphologyEx(cv2.morphologyEx(m, cv2.MORPH_OPEN, k), cv2.MORPH_CLOSE, k)
-    n, lab, stats, _ = cv2.connectedComponentsWithStats(m, connectivity=8)
+    kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
+    m = cv2.morphologyEx(m, cv2.MORPH_OPEN, kernel)
+    m = cv2.morphologyEx(m, cv2.MORPH_CLOSE, kernel)
+
+    n, labels, stats, _ = cv2.connectedComponentsWithStats(m, connectivity=8)
     if n > 1:
-        areas = stats[1:, cv2.CC_STAT_AREA]
-        m = np.isin(lab, np.flatnonzero(areas >= 0.10 * areas.max()) + 1).astype(np.uint8) * 255
-    # lấp lỗ: loang từ 4 góc (nền), phần không loang tới được là bên trong quả
-    flood, ff = m.copy(), np.zeros((m.shape[0] + 2, m.shape[1] + 2), np.uint8)
-    for x, y in [(0, 0), (m.shape[1] - 1, 0), (0, m.shape[0] - 1), (m.shape[1] - 1, m.shape[0] - 1)]:
-        if flood[y, x] == 0:
-            cv2.floodFill(flood, ff, (x, y), 255)
-    m = m | cv2.bitwise_not(flood)
+        areas = stats[1:, cv2.CC_STAT_AREA]                     # bỏ nhãn 0 = nền
+        big = np.flatnonzero(areas >= 0.10 * areas.max()) + 1
+        m = np.isin(labels, big)
+    m = ndimage.binary_fill_holes(m > 0).astype(np.uint8) * 255
+
     failed = not (min_area <= (m > 0).mean() <= max_area)
     return (np.full_like(m, 255) if failed else m), failed
 
@@ -254,18 +270,18 @@ def otsu_mask(rgb: np.ndarray, min_area: float = 0.02, max_area: float = 0.95):
 def mean_hue(rgb: np.ndarray, mask: np.ndarray) -> float:
     """Hue trung bình (độ, 0-360) của pixel đủ màu (S > 60, V > 50) trong mask."""
     hsv = cv2.cvtColor(rgb, cv2.COLOR_RGB2HSV)
-    m = (hsv[..., 1] > 60) & (hsv[..., 2] > 50) & mask
-    return float(hsv[..., 0][m].mean() * 2) if m.sum() >= 8 else float("nan")
+    colorful = (hsv[..., 1] > 60) & (hsv[..., 2] > 50) & mask
+    return float(hsv[..., 0][colorful].mean() * 2) if colorful.sum() >= 8 else float("nan")
 
 
-def _save_one(src, img_out, mask_out, size):
+def save_image_and_mask(src, image_out, mask_out, size):
+    """Đọc ảnh gốc -> pad vuông -> resize -> lưu ảnh và mask. Trả về (diện tích mask, mask thất bại, hue)."""
     rgb = pad_square(read_rgb(src))
-    if rgb.shape[0] != size:
-        rgb = cv2.resize(rgb, (size, size), interpolation=cv2.INTER_AREA)
+    rgb = cv2.resize(rgb, (size, size), interpolation=cv2.INTER_AREA)
     mask, failed = otsu_mask(rgb)
-    for p in (img_out, mask_out):
-        Path(p).parent.mkdir(parents=True, exist_ok=True)
-    cv2.imwrite(img_out, cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR), [cv2.IMWRITE_PNG_COMPRESSION, 3])
+    Path(image_out).parent.mkdir(parents=True, exist_ok=True)
+    Path(mask_out).parent.mkdir(parents=True, exist_ok=True)
+    cv2.imwrite(image_out, cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR))
     cv2.imwrite(mask_out, mask)
     return float((mask > 0).mean()), failed, mean_hue(rgb, mask > 0)
 
@@ -278,7 +294,7 @@ def preprocess(dataset_dirs: dict[str, str], output_dir: str, image_size: int = 
 
     ``output_dir`` sau khi chạy::
 
-        manifest.csv              đường dẫn ảnh / mask (tương đối), nhãn, nhóm, tập, fold, thông tin mask
+        manifest.csv              đường dẫn ảnh / mask (tương đối), nhãn, nhóm, ID quả, tập, fold, thông tin mask
         removed.csv               ảnh bị bỏ và lý do
         cross_label_pairs.csv     cặp ảnh gần giống nhưng khác nhãn (xem tay)
         images/<dataset>/<label>/<image_id>.png
@@ -288,45 +304,60 @@ def preprocess(dataset_dirs: dict[str, str], output_dir: str, image_size: int = 
     out.mkdir(parents=True, exist_ok=True)
     parallel = Parallel(n_jobs=n_jobs, batch_size=32)
 
+    # 1. Thu thập
     df = collect_images(dataset_dirs)
     print(f"[1] Thu thập: {len(df)} ảnh |", df.dataset.value_counts().to_dict())
 
-    fps = parallel(delayed(_fingerprint)(p) for p in df.src_path)
-    ok = np.array([f is not None for f in fps])
-    df = df[ok].reset_index(drop=True)
+    # 2. Vân tay
+    fps = parallel(delayed(fingerprint)(p) for p in df.src_path)
+    readable = np.array([f is not None for f in fps])
+    df = df[readable].reset_index(drop=True)
     fps = [f for f in fps if f is not None]
-    df["md5"], df["w"], df["h"] = [f[0] for f in fps], [f[2] for f in fps], [f[3] for f in fps]
-    H = np.stack([f[1] for f in fps])
-    print(f"[2] Đọc được {len(df)} ảnh, lỗi {int((~ok).sum())}")
+    df["md5"] = [f[0] for f in fps]
+    df["w"] = [f[2] for f in fps]
+    df["h"] = [f[3] for f in fps]
+    H = np.stack([f[1] for f in fps])                           # ma trận số ảnh x 256 bit
+    print(f"[2] Đọc được {len(df)} ảnh, lỗi {int((~readable).sum())}")
 
+    # 3. Loại trùng
     df, H, removed, cross_pairs = remove_duplicates(df, H, dup_thr)
     removed.to_csv(out / "removed.csv", index=False)
     cross_pairs.to_csv(out / "cross_label_pairs.csv", index=False)
     print(f"[3] Loại trùng: bỏ {len(removed)} ảnh, còn {len(df)} | {len(cross_pairs)} cặp gần giống khác nhãn")
 
-    df["group"] = connected_groups(len(df), *hamming_pairs(H, group_thr)[:2])
-    print(f"[4] {df.group.nunique()} nhóm, nhóm lớn nhất {df.group.value_counts().iloc[0]} ảnh")
+    # 4. Gom nhóm
+    df["fruit_id"] = [fruit_id(d, p) for d, p in zip(df.dataset, df.src_path)]
+    df["group"] = make_groups(df, H, group_thr)
+    n_bananaid, n_with_id = int((df.dataset == "BananaID").sum()), int(df.fruit_id.notna().sum())
+    print(f"[4] {df.group.nunique()} nhóm, nhóm lớn nhất {df.group.value_counts().iloc[0]} ảnh | "
+          f"BananaID: {df.fruit_id.nunique()} quả, {n_with_id}/{n_bananaid} ảnh có ID quả")
+    if n_with_id < n_bananaid:
+        print(f"    CẢNH BÁO: {n_bananaid - n_with_id} ảnh BananaID không tách được ID quả từ tên file")
 
-    mixed = split_train_val_test(df, np.arange(len(df)), seed)
-    is_ext = df["group"].isin(set(df.loc[df.dataset == external_dataset, "group"])).to_numpy()
-    external = split_train_val_test(df, np.flatnonzero(~is_ext), seed)
-    external[is_ext] = "external"
+    # 5. Chia tập
+    all_rows = np.arange(len(df))
+    mixed = split_train_val_test(df, all_rows, seed)
+    # nhóm nào có ảnh của dataset ngoài thì cả nhóm sang "external", để không rò rỉ
+    is_external = df["group"].isin(df.loc[df.dataset == external_dataset, "group"]).to_numpy()
+    external = split_train_val_test(df, all_rows[~is_external], seed)
+    external[is_external] = "external"
     for name, split in [("mixed", mixed), ("external", external)]:
         df[f"split_{name}"] = split
         df[f"cv_fold_{name}"] = cv_folds(df, split, seed)
         print(check_no_leakage(df, split, H, group_thr, name).to_string(index=False))
     print("[5] Chia tập xong, không rò rỉ")
 
-    df["label_idx"] = df.label.map({c: i for i, c in enumerate(CLASS_NAMES)}).astype(int)
+    # 6. Lưu ảnh + mask
+    df["label_idx"] = df.label.map(CLASS_NAMES.index)
     df["image_id"] = df.dataset + "_" + df.md5.str[:12]
     df["image_path"] = "images/" + df.dataset + "/" + df.label + "/" + df.image_id + ".png"
     df["mask_path"] = "masks/" + df.dataset + "/" + df.label + "/" + df.image_id + ".png"
-    res = parallel(delayed(_save_one)(s, str(out / i), str(out / m), image_size)
-                   for s, i, m in zip(df.src_path, df.image_path, df.mask_path))
-    df["mask_area"], df["mask_failed"], df["hue"] = zip(*res)
+    info = parallel(delayed(save_image_and_mask)(src, str(out / img), str(out / msk), image_size)
+                    for src, img, msk in zip(df.src_path, df.image_path, df.mask_path))
+    df["mask_area"], df["mask_failed"], df["hue"] = zip(*info)
     print(f"[6] Đã lưu {len(df)} ảnh + mask | mask thất bại {df.mask_failed.mean():.1%}")
 
-    cols = ["image_id", "dataset", "label", "label_idx", "raw_label", "image_path", "mask_path", "group",
+    cols = ["image_id", "dataset", "label", "label_idx", "raw_label", "image_path", "mask_path", "group", "fruit_id",
             "split_mixed", "cv_fold_mixed", "split_external", "cv_fold_external",
             "mask_area", "mask_failed", "hue", "md5", "w", "h", "src_path"]
     manifest = df[cols]
@@ -337,8 +368,8 @@ def preprocess(dataset_dirs: dict[str, str], output_dir: str, image_size: int = 
 def load_manifest(data_dir: str) -> pd.DataFrame:
     """Đọc manifest.csv, đổi đường dẫn ảnh / mask thành đường dẫn đầy đủ theo ``data_dir``."""
     df = pd.read_csv(Path(data_dir) / "manifest.csv")
-    for col in ("image_path", "mask_path"):
-        df[col] = [str(Path(data_dir) / p) for p in df[col]]
+    df["image_path"] = [str(Path(data_dir) / p) for p in df.image_path]
+    df["mask_path"] = [str(Path(data_dir) / p) for p in df.mask_path]
     return df
 
 
