@@ -106,7 +106,7 @@ mục *Tham số*, Run All. Chỉ `resnet18` cần **Internet = On** (tải tr�
 3. Gom nhóm: ảnh khác ≤ 16 bit (bất kể nhãn) cùng nhóm, và 4 góc chụp của cùng 1 quả BananaID cùng nhóm;
    cả nhóm luôn nằm cùng 1 tập → không rò rỉ (có assert: không nhóm / MD5 / quả nào nằm ở 2 tập).
 4. Chia theo nhóm, phân tầng theo (nhãn × dataset):
-   - `mixed`: train ~5/7, val ~1/7, test ~1/7 trên cả 3 dataset;
+   - `mixed`: train / val / test = 70 / 15 / 15 % trên cả 3 dataset (tham số `SPLIT_RATIO`);
    - `external`: BananaImageBD làm tập **kiểm định ngoài**, 2 dataset còn lại chia như trên;
    - 5 fold CV theo nhóm trên tập train (`cv_fold_*`) để chọn tham số.
 5. Ảnh: pad vuông (lặp pixel biên) → 224×224; mask Otsu trên kênh S (HSV).

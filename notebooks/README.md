@@ -69,35 +69,39 @@ Vì vậy `preprocessing` gom ảnh thành **nhóm** và cả nhóm luôn nằm 
 BananaImageBD và BananaRipeness_GitHub không ghi ID quả trong tên file, nên chỉ tách được ảnh gần trùng.
 Nếu 2 dataset này có nhiều ảnh cùng 1 quả nhưng chụp khác nhau rõ rệt, chúng vẫn có thể nằm ở 2 tập khác nhau.
 
-### 2.3. Train / val / test và vì sao tỉ lệ là 5/7 – 1/7 – 1/7 (≈ 71 / 14 / 14 %)
+### 2.3. Train / val / test: tỉ lệ 70 / 15 / 15 %
+
+Tỉ lệ đặt ở tham số `SPLIT_RATIO = {"train": 0.70, "val": 0.15, "test": 0.15}` của `preprocessing`.
 
 | Tập | Dùng để | Không được dùng để |
 |---|---|---|
-| **train** (~5/7) | Học mô hình. Riêng SVM: chia tiếp thành 5 fold CV để chọn `C` | |
-| **val** (~1/7) | Chọn **cấu hình** (mask hay không, gray hay rgb, seed / epoch của ResNet) | Báo cáo kết quả cuối |
-| **test** (~1/7) | **Chỉ báo cáo**, nhìn đúng 1 lần ở cuối | Chọn bất cứ thứ gì |
+| **train** (70 %) | Học mô hình. Riêng SVM: chia tiếp thành 5 fold CV để chọn `C` | |
+| **val** (15 %) | Chọn **cấu hình** (mask hay không, gray hay rgb, seed / epoch của ResNet) | Báo cáo kết quả cuối |
+| **test** (15 %) | **Chỉ báo cáo**, nhìn đúng 1 lần ở cuối | Chọn bất cứ thứ gì |
 | **external** | Kiểm định ngoài (chỉ có ở cách chia `external`, xem 2.4) | Chọn bất cứ thứ gì |
 
-**Vì sao là 1/7, không phải đúng 15 %:** chia theo nhóm và phân tầng cùng lúc dùng `StratifiedGroupKFold`. Công cụ này
-chỉ chia được thành các phần **bằng nhau**, không nhận tỉ lệ tuỳ ý như `train_test_split(test_size=0.15)`. Cách làm:
+**Cách chia ra đúng tỉ lệ khi phải chia theo nhóm:** muốn chia theo nhóm và phân tầng cùng lúc thì phải dùng
+`StratifiedGroupKFold`. Công cụ này chỉ chia được thành các phần **bằng nhau**, không nhận tỉ lệ tuỳ ý như
+`train_test_split(test_size=0.15)`. Vì vậy `split_train_val_test` làm như sau:
 
-1. Chia toàn bộ ảnh thành 7 phần bằng nhau, lấy 1 phần làm **test** → 1/7 ≈ 14,3 %.
-2. Chia 6/7 còn lại thành 6 phần, lấy 1 phần làm **val** → 1/6 × 6/7 = 1/7 ≈ 14,3 %.
-3. Phần còn lại là **train** → 5/7 ≈ 71,4 %.
+1. Chia toàn bộ ảnh thành **20 phần bằng nhau** (mỗi phần ~5 %), theo nhóm và phân tầng theo (nhãn × dataset).
+2. Gán phần theo tỉ lệ: 15 % × 20 = 3 phần cho **test**, 3 phần tiếp theo cho **val**, 14 phần còn lại cho **train**.
 
-Đây là cách gần nhất với tỉ lệ quen dùng 70 / 15 / 15 mà vẫn chia theo nhóm. Vì cả nhóm phải nằm cùng một tập, số ảnh
-thực tế lệch vài phần trăm so với 1/7. Notebook in ra số ảnh từng tập để kiểm tra.
+Vì vậy mỗi tỉ lệ trong `SPLIT_RATIO` phải là **bội của 0.05** (0.70, 0.15, 0.10, ...) và tổng phải bằng 1. Nhập sai thì
+notebook báo lỗi ngay. Cả nhóm ảnh phải nằm cùng 1 tập, nên số ảnh thật có thể lệch nhẹ; notebook in tỉ lệ thực tế
+sau khi chia. Thử trên dữ liệu cỡ thật (~6.300 ảnh), kết quả ra đúng 70.0 / 15.0 / 15.0 %, và mỗi tầng (nhãn × dataset)
+có 14–16 % ảnh nằm ở test.
 
-**Vì sao khoảng 70 / 15 / 15 mà không phải 80 / 10 / 10:**
+**Vì sao 70 / 15 / 15 mà không phải 80 / 10 / 10:**
 
-- Có khoảng 6.000 ảnh (6.275 trước khi loại trùng), mỗi tập val / test vào khoảng 800–900 ảnh, tức ~200 ảnh mỗi lớp.
+- Có khoảng 6.000 ảnh (6.275 trước khi loại trùng), mỗi tập val / test vào khoảng 900 ảnh, tức ~200 ảnh mỗi lớp.
   Tập nhỏ hơn thì điểm số dao động nhiều, std bootstrap (2.6) lớn lên, và khó nói mô hình A tốt hơn B.
-- Phân tầng theo (nhãn × dataset) có 12 tầng. Tầng nhỏ nhất chỉ khoảng 200 ảnh, nên 1/10 làm test sẽ chỉ còn ~20 ảnh
-  cho tầng đó.
-- Train 5/7 vẫn đủ cho SVM, và ResNet18 bắt đầu từ trọng số ImageNet nên không cần quá nhiều ảnh.
+- Phân tầng theo (nhãn × dataset) có 12 tầng. Tầng nhỏ nhất chỉ khoảng 200 ảnh, nên lấy 10 % làm test sẽ chỉ còn
+  ~20 ảnh cho tầng đó.
+- Train 70 % vẫn đủ cho SVM, và ResNet18 bắt đầu từ trọng số ImageNet nên không cần quá nhiều ảnh.
 
-**Nếu đổi:** sửa số `7` và `6` trong `split_train_val_test` (vd. `10` và `9` để được 80 / 10 / 10), rồi chạy lại
-`preprocessing` và cả 5 mô hình. Train lớn hơn thì mô hình học tốt hơn một chút, nhưng điểm test dao động nhiều hơn.
+**Nếu đổi:** sửa `SPLIT_RATIO` (vd. `{"train": 0.80, "val": 0.10, "test": 0.10}`), rồi chạy lại `preprocessing` và
+cả 5 mô hình. Train lớn hơn thì mô hình học tốt hơn một chút, nhưng điểm test dao động nhiều hơn.
 
 **5 fold CV trên train** (`cv_fold_mixed`, `cv_fold_external`; ảnh không thuộc train có giá trị -1): SVM dùng để chọn
 `C` mà không phải đụng tới val. Fold cũng chia theo nhóm, nên chọn `C` không bị rò rỉ.
@@ -182,6 +186,7 @@ so sánh được với nhau.
 | `DUP_THR` | 6 (bit) | dHash khác ≤ 6 / 256 bit **và cùng nhãn** → coi là bản sao, giữ 1 ảnh | Tăng: xoá nhiều hơn, có thể xoá nhầm ảnh khác nhau thật. Giảm: giữ lại bản sao, dữ liệu "phồng" |
 | `GROUP_THR` | 16 (bit) | dHash khác ≤ 16 / 256 bit (bất kể nhãn) → cùng nhóm, bắt buộc cùng tập | Tăng: nhóm to hơn, chống rò rỉ chặt hơn, nhưng chia tập kém cân bằng. Giảm: dễ rò rỉ |
 | `EXTERNAL_DATASET` | `BananaImageBD` | Dataset làm kiểm định ngoài | Đổi sang dataset khác thì câu hỏi "tổng quát hoá" đổi theo |
+| `SPLIT_RATIO` | 0.70 / 0.15 / 0.15 | Tỉ lệ train / val / test (xem 2.3) | Mỗi số là bội của 0.05, tổng = 1. Đổi thì phải chạy lại cả 5 mô hình |
 | `SEED` | 42 | Cố định ngẫu nhiên khi chia tập | Đổi seed → tập train / val / test khác, kết quả mọi mô hình đổi theo |
 
 Hai ngưỡng 6 và 16 bit được chọn theo kinh nghiệm. 6 / 256 ≈ 2 % số bit, tức gần như cùng một ảnh (resize, nén lại).
@@ -216,7 +221,8 @@ Hai ngưỡng 6 và 16 bit được chọn theo kinh nghiệm. 6 / 256 ≈ 2 % s
   A gần B, B gần C thì A, B, C cùng nhóm.
 
 **Bước 5: Chia tập** (`split_train_val_test`, `cv_folds`, `check_no_leakage`)
-- Chia theo nhóm, **phân tầng** theo (nhãn × dataset), để mỗi tập có tỉ lệ nhãn và dataset giống nhau (xem 2.3).
+- Chia theo nhóm theo `SPLIT_RATIO`, **phân tầng** theo (nhãn × dataset), để mỗi tập có tỉ lệ nhãn và dataset
+  giống nhau (xem 2.3). Notebook in tỉ lệ thực tế của từng cách chia.
 - Hai cách chia `mixed` / `external` (xem 2.4), và 5 fold CV trên train cho mỗi cách chia.
 - `check_no_leakage` **dừng notebook** (assert) nếu 1 nhóm / 1 MD5 / 1 quả nằm ở 2 tập, hoặc nếu ảnh ngoài train có
   dHash gần (≤ `GROUP_THR`) một ảnh train. Bảng in ra có cột `bit_gan_train_nhat`: số bit của cặp gần nhất giữa
