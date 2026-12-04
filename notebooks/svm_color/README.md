@@ -48,6 +48,11 @@ chỉ phản ánh vỏ chuối.
   giữ nhiều giá trị kernel hơn trong bộ nhớ. Thanh tiến trình đếm số lần fit đã xong (móc vào `joblib`,
   thư viện mà `GridSearchCV` dùng để chạy song song).
 - Lưới tham số: linear `C ∈ {0.01, 0.1, 1, 10}`; RBF `C ∈ {0.1, 1, 10, 100}`, `gamma ∈ {scale, 0.01, 0.1}`.
+- Điều kiện dừng: `SVC` giải bằng SMO (libsvm), không train theo epoch mà chạy đến khi hội tụ (`tol=1e-3`).
+  Bài toán SVM lồi nên hội tụ là đạt nghiệm tối ưu duy nhất; độ phức tạp mô hình do `C` / `gamma` quyết định.
+  `max_iter=MAX_ITER` (1 000 000) chỉ là ngưỡng an toàn chống chạy treo. Sau khi fit, số vòng SMO thực tế của
+  mô hình tốt nhất (`n_iter`, lấy lớn nhất trong các bộ one-vs-one) được in ra và lưu vào `results.csv`;
+  nếu chạm ngưỡng thì notebook in cảnh báo và cột `converged` = `False`.
 
 Quy tắc dùng dữ liệu: **train** để chọn tham số → **val** để chọn cấu hình → **test / external** chỉ để báo cáo.
 
@@ -61,7 +66,7 @@ Quy tắc dùng dữ liệu: **train** để chọn tham số → **val** để 
 
 | File | Nội dung |
 |---|---|
-| `results.csv` | 1 dòng = (cấu hình, cách chia, tập đánh giá): accuracy, precision / recall / F1 macro, `*_std` (bootstrap 1000 lần), F1 từng lớp, ma trận nhầm lẫn `cm`, `best_params`, `cv_f1`. Notebook `compare` đọc file này. |
+| `results.csv` | 1 dòng = (cấu hình, cách chia, tập đánh giá): accuracy, precision / recall / F1 macro, `*_std` (bootstrap 1000 lần), F1 từng lớp, ma trận nhầm lẫn `cm`, `best_params`, `cv_f1`, `n_iter`, `converged`. Notebook `compare` đọc file này. |
 | `confusion_best.png` | Ma trận nhầm lẫn của cấu hình tốt nhất (test và external) |
 
 Tên cấu hình: `<kernel>_<mask|nomask>`, vd. `rbf_mask`.

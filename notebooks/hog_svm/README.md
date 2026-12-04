@@ -48,6 +48,8 @@ Các lựa chọn được so sánh:
 Giống `svm_color`: `Pipeline(StandardScaler, SVC)`, `class_weight="balanced"`, `GridSearchCV` trên 5 fold theo nhóm
 có sẵn trong manifest, chấm theo macro-F1. Lưới: linear `C ∈ {0.001, 0.01, 0.1, 1}`;
 RBF `C ∈ {1, 10, 100}`, `gamma ∈ {scale, 1e-4, 1e-3}` (đặc trưng nhiều chiều nên `gamma` nhỏ hơn bên màu).
+Điều kiện dừng cũng giống `svm_color`: SMO chạy đến khi hội tụ (`tol=1e-3`), `max_iter=MAX_ITER` (1 000 000) chỉ là
+ngưỡng an toàn; số vòng thực tế lưu ở cột `n_iter` / `converged` trong `results.csv`.
 
 Quy tắc dùng dữ liệu: **train** để chọn tham số → **val** để chọn cấu hình → **test / external** chỉ để báo cáo.
 Hai cách chia `mixed` / `external`: xem `../svm_color/README.md`.
