@@ -4,11 +4,13 @@
 
 | Mô hình | Đặc trưng + bộ phân loại | Notebook (kèm README) |
 |---|---|---|
-| `svm_color` | Histogram màu RGB + 6 thống kê (66 chiều) + SVM tuyến tính / RBF | [`notebooks/svm_color/`](notebooks/svm_color/) |
-| `hog_svm` | HOG (ảnh xám hoặc màu, 1764 chiều) + SVM tuyến tính / RBF | [`notebooks/hog_svm/`](notebooks/hog_svm/) |
+| `svm_color` | Histogram 3D màu HSV (12³ ô = 1728 chiều) + SVM tuyến tính | [`notebooks/svm_color/`](notebooks/svm_color/) |
+| `svm_hog` | HOG (ảnh xám hoặc màu, 1764 chiều) + SVM tuyến tính | [`notebooks/svm_hog/`](notebooks/svm_hog/) |
+| `svm_hog_color` | HOG + histogram 3D HSV (3492 chiều) + SVM tuyến tính | [`notebooks/svm_hog_color/`](notebooks/svm_hog_color/) |
+| `svm_full_plus` | HOG + histogram 3D HSV + 34 thống kê màu / gradient (3526 chiều) + SVM tuyến tính | [`notebooks/svm_full_plus/`](notebooks/svm_full_plus/) |
 | `resnet18` | ResNet18 tiền huấn luyện ImageNet, fine-tune + Grad-CAM | [`notebooks/resnet18/`](notebooks/resnet18/) |
 
-Cả 3 mô hình dùng **chung** dữ liệu đã tiền xử lý, chung cách chia, chung cách đánh giá, và lưu `results.csv`
+Cả 5 mô hình dùng **chung** dữ liệu đã tiền xử lý, chung cách chia, chung cách đánh giá, và lưu `results.csv`
 cùng định dạng, nên gộp được thành một bảng so sánh.
 
 ## Nguồn dữ liệu
@@ -37,20 +39,22 @@ Lưu ý khi báo cáo:
 ```
 src/
   preprocess.py     thu thập → loại trùng → gom nhóm → chia tập → mask Otsu → lưu ảnh + manifest.csv
-  features.py       đặc trưng màu 66 chiều (histogram 16 bin + 6 thống kê, mỗi kênh)
+  features.py       5 khối đặc trưng: histogram 3D HSV, thống kê HSV, HOG gray / rgb, thống kê HOG; cache .npz
+  svm.py            dùng chung cho 4 mô hình SVM: ghép khối có cân bằng, GridSearchCV, results.csv
   evaluate.py       độ đo, std bootstrap, ma trận nhầm lẫn, định dạng results.csv chung
 notebooks/
   preprocessing.ipynb    chạy 1 lần cho cả nhóm → Kaggle Dataset dùng chung
-  svm_color/             svm_color.ipynb + README.md   histogram màu + SVM
-  hog_svm/               hog_svm.ipynb + README.md     HOG + SVM
+  svm_color/             svm_color.ipynb + README.md       histogram màu HSV + SVM
+  svm_hog/               svm_hog.ipynb + README.md         HOG + SVM
+  svm_hog_color/         svm_hog_color.ipynb + README.md   HOG + màu + SVM
+  svm_full_plus/         svm_full_plus.ipynb + README.md   HOG + màu + thống kê + SVM
   resnet18/              resnet18.ipynb + README.md    ResNet18 fine-tune + Grad-CAM
-  compare.ipynb          gộp results.csv của 3 mô hình → bảng cho slide
+  compare.ipynb          gộp results.csv của 5 mô hình → bảng cho slide
   eda.ipynb              khám phá dữ liệu ban đầu
 ```
 
-Code trong `src/` chỉ là các hàm dùng chung (đọc dữ liệu, đặc trưng màu, đánh giá). **Tham số ghi ở đầu mỗi notebook**
-(biến viết hoa), không có file cấu hình riêng. Phần huấn luyện viết thẳng trong notebook. 3 notebook mô hình có cùng
-bố cục: tham số → đọc dữ liệu → đặc trưng → huấn luyện → kết quả → cấu hình tốt nhất theo val → phân tích lỗi.
+Code trong `src/` là các hàm dùng chung (đọc dữ liệu, đặc trưng, huấn luyện SVM, đánh giá). **Tham số ghi ở đầu mỗi
+notebook** (biến viết hoa), không có file cấu hình riêng. Các notebook mô hình có cùng bố cục: tham số → đọc dữ liệu → đặc trưng → huấn luyện → kết quả → cấu hình tốt nhất theo val → phân tích lỗi.
 
 ## Chạy trên Kaggle
 
@@ -58,20 +62,48 @@ Cell đầu của mỗi notebook clone code từ GitHub (cần bật **Settings 
 
 ```python
 !rm -rf /tmp/code
-!git clone -q --depth 1 -b simplify https://github.com/LuanLuKim/cs231-banana-ripeness.git /tmp/code
+!git clone -q --depth 1 -b main https://github.com/LuanLuKim/cs231-banana-ripeness.git /tmp/code
 import sys
 sys.path.insert(0, "/tmp/code")
 ```
+
+Notebook SVM và `compare` tự nhận biết đang chạy trên Kaggle hay máy local: local thì dùng thẳng thư mục repo,
+không clone.
 
 Sửa code → push lên GitHub → chạy lại cell này là dùng code mới (cell tự xoá module cũ, không cần restart).
 
 1. **`preprocessing.ipynb`** (1 lần cho cả nhóm): Add Input 3 dataset ở bảng trên, điền `DATASET_DIRS`, Run All.
    Save Version → tab Output → **New Dataset** (vd. `banana-preprocessed`).
-   **Sau khi đổi sang chia theo quả (BananaID), cần chạy lại preprocessing rồi chạy lại cả 3 mô hình.**
-2. **Notebook mô hình** (`svm_color`, `hog_svm`, `resnet18`): Add Input = dataset ở bước 1,
+   **Sau khi đổi sang chia theo quả (BananaID), cần chạy lại preprocessing rồi chạy lại cả 5 mô hình.**
+2. **Notebook mô hình** (`svm_color`, `svm_hog`, `svm_hog_color`, `svm_full_plus`, `resnet18`): Add Input = dataset ở bước 1,
    điền `DATA_DIR` = thư mục chứa `manifest.csv`, Run All, Save Version. Mỗi notebook lưu `results.csv`.
    ResNet18 cần GPU. Chi tiết trong README của từng notebook.
 3. **`compare.ipynb`**: Add Input = output của các notebook mô hình, điền `RESULT_FILES`, Run All.
+
+## Nhánh SVM
+
+4 notebook SVM dùng chung `src/features.py` và `src/svm.py`, chỉ khác nhau ở các khối đặc trưng được ghép:
+
+| Mô hình | Khối đặc trưng | Số chiều | Trả lời câu hỏi |
+|---|---|---|---|
+| `svm_color` | histogram 3D HSV | 1728 | Chỉ màu thì được bao nhiêu? |
+| `svm_hog` | HOG (gray hoặc rgb) | 1764 | Chỉ hình dạng / kết cấu thì được bao nhiêu? |
+| `svm_hog_color` | HOG + histogram 3D HSV | 3492 | Ghép màu và hình dạng có tốt hơn từng loại? |
+| `svm_full_plus` | HOG + histogram 3D HSV + plus (18 thống kê HSV + 16 thống kê HOG) | 3526 | Thống kê đóng góp thêm bao nhiêu? |
+
+- **Bộ phân loại:** SVM tuyến tính, tức soft-margin SVM tìm siêu phẳng w·x + b với margin lớn nhất (hinge loss).
+  Dùng `LinearSVC` (liblinear) thay vì `SVC(kernel="linear")` (libsvm): cùng mô hình, nhưng liblinear làm việc
+  trực tiếp với w, không cần ma trận kernel giữa từng cặp ảnh, nên nhanh hơn nhiều. 4 lớp → one-vs-rest.
+- **Pipeline:** `StandardScaler` → `BlockWeights` → `LinearSVC(loss="hinge", class_weight="balanced")`.
+  `BlockWeights` nhân cột của khối b với `sqrt(D / (k · d_b))` (D = tổng số chiều, k = số khối, d_b = số chiều khối b)
+  để mỗi khối đóng góp ngang nhau, khối ít chiều (plus 34) không bị khối nhiều chiều (HOG 1764) lấn át.
+- **Chọn tham số:** `GridSearchCV` chọn `C ∈ {0.0001, 0.001, 0.01, 0.1, 1}` (không có C ≥ 10: hội tụ chậm).
+  `best_at_edge = True` khi C tốt nhất nằm ở mép lưới; `converged = False` khi chạm `max_iter`.
+- **Mask:** mỗi notebook train cả có mask (chỉ pixel vỏ chuối) và không mask (cả ảnh) và in bảng so sánh;
+  `compare` có bảng tương tự cho cả 4 mô hình. Mô hình có HOG chạy thêm 2 chế độ `gray` / `rgb`.
+- **Chạy:** trên Kaggle (CPU), hoặc trên máy local khi Kaggle chậm: đặt data ở
+  `outputs/kaggle_preprocessing/banana_preprocessed`, đặc trưng được cache ở `outputs/features/` và dùng chung cho
+  cả 4 notebook. Sau đó upload các `results.csv` để chạy `compare` trên Kaggle.
 
 ## Cách làm
 
@@ -97,12 +129,12 @@ cột `model, config, scheme, split, n, accuracy, precision_macro, recall_macro,
 
 ## Công trình liên quan về phân loại độ chín chuối
 
-Các bài báo có cách làm tương tự 3 mô hình của nhóm (chi tiết so sánh trong README của từng notebook):
+Các bài báo có cách làm tương tự các mô hình của nhóm (chi tiết so sánh trong README của từng notebook):
 
 | Mô hình của nhóm | Bài báo có cách làm tương tự |
 |---|---|
-| `svm_color` (màu + SVM) | [R1] Mendoza & Aguilera (2004); [R2] Mazen & Nashat (2019); [R3] Zhu & Spachos (2021) |
-| `hog_svm` (HOG + SVM) | [R4] Zhuang et al. (2019) |
+| `svm_color`, `svm_full_plus` (màu, thống kê + SVM) | [R1] Mendoza & Aguilera (2004); [R2] Mazen & Nashat (2019); [R3] Zhu & Spachos (2021) |
+| `svm_hog`, `svm_hog_color` (HOG, HOG + màu + SVM) | [R4] Zhuang et al. (2019) |
 | `resnet18` (CNN, học chuyển giao) | [R5] Saranya et al. (2021); [R6] Chuquimarca et al. (2023) |
 | Tổng quan | [R7] Baglat et al. (2023) |
 
@@ -125,9 +157,9 @@ Các phương pháp lấy từ những nguồn sau:
 | Chia tập | Chia theo nhóm, phân tầng theo (nhãn × dataset); 5 fold CV trên train | [9] (`StratifiedGroupKFold`) | `src/preprocess.py` |
 | Đưa ảnh về 224×224 | Pad vuông bằng lặp pixel biên + resize INTER_AREA | [10] | `src/preprocess.py` |
 | Tách nền | Ngưỡng Otsu trên kênh S của HSV, mở/đóng hình thái học, giữ thành phần liên thông lớn, lấp lỗ | [1], [2], [10] | `src/preprocess.py` |
-| Đặc trưng màu | Histogram từng kênh RGB + mô-men thống kê của histogram (mean, std, skewness, energy, smoothness, entropy) | [4], [2] | `src/features.py` |
-| Phân loại | SVM tuyến tính / RBF; chọn tham số bằng GridSearchCV theo fold nhóm, scoring macro-F1 | [5], [9] | `notebooks/svm_color/`, `notebooks/hog_svm/` |
-| Đặc trưng HOG | Histogram of Oriented Gradients (`skimage.feature.hog`) | [6], [11] | `notebooks/hog_svm/` |
+| Đặc trưng màu | Đổi sang HSV; histogram 3D H × S × V (12³ ô) + mô-men thống kê của histogram từng kênh (mean, std, skewness, energy, smoothness, entropy) | [4], [2] | `src/features.py` |
+| Phân loại | SVM tuyến tính (`LinearSVC`, hinge loss), ghép khối có cân bằng; chọn C bằng GridSearchCV theo fold nhóm, scoring macro-F1 | [5], [9] | `src/svm.py` |
+| Đặc trưng HOG | Histogram of Oriented Gradients (`skimage.feature.hog`) + thống kê gradient (hướng, độ lớn, mật độ cạnh) | [6], [11], [4] | `src/features.py` |
 | CNN | ResNet18 tiền huấn luyện ImageNet, fine-tune | [7], [13], [12] | `notebooks/resnet18/` |
 | Giải thích | Grad-CAM | [8] | `notebooks/resnet18/` |
 | Đánh giá | accuracy, precision / recall / F1 macro, ma trận nhầm lẫn; độ lệch chuẩn bootstrap | [14], [9] | `src/evaluate.py` |
