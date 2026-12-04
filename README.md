@@ -36,8 +36,12 @@ Lưu ý khi báo cáo:
 
 ## Cấu trúc
 
+**Giải thích chi tiết mọi notebook** (làm gì, vì sao, ý nghĩa các con số, đổi tham số thì sao):
+[`notebooks/README.md`](notebooks/README.md).
+
 ```
 notebooks/
+  README.md              giải thích chi tiết từng notebook cho cả nhóm
   preprocessing.ipynb    thu thập → loại trùng → gom nhóm → chia tập → mask Otsu → ảnh + manifest.csv
                          (chạy 1 lần cho cả nhóm → Kaggle Dataset dùng chung)
   svm_color/             svm_color.ipynb + README.md       histogram màu HSV + SVM
