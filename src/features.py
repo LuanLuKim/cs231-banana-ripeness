@@ -1,18 +1,24 @@
-"""Đặc trưng màu HSV: histogram 3D (H, S, V) + 6 thống kê của histogram từng kênh (1746 chiều với 12 bin).
+"""5 khối đặc trưng cho nhánh SVM. Mọi khối chỉ tính trên pixel trong mask (nếu có; mask rỗng -> cả ảnh).
 
-Ảnh RGB được đổi sang HSV bằng ``cv2.COLOR_RGB2HSV_FULL``: H (sắc độ, góc 0-360° co về 0-255),
-S (độ bão hoà), V (độ sáng) đều là số nguyên 0..255. Chỉ tính trên pixel trong mask (nếu có):
+| Khối        | Số chiều | Nội dung                                                                     |
+|-------------|----------|------------------------------------------------------------------------------|
+| hsv_hist    | 1728     | Histogram 3D (H, S, V), mỗi kênh 12 khoảng đều (bin H rộng 30°), tổng = 1     |
+| hsv_stats   | 18       | 6 thống kê trên histogram 256 mức của từng kênh H, S, V                      |
+| hog_gray    | 1764     | HOG trên ảnh xám 128x128 (nền ngoài mask tô trắng)                           |
+| hog_rgb     | 1764     | HOG, mỗi pixel lấy gradient của kênh màu mạnh nhất                           |
+| hog_stats   | 16       | 9 bin hướng gradient toàn cục + 6 thống kê độ lớn gradient + mật độ cạnh     |
 
-1. Histogram 3D: mỗi kênh chia ``bins`` khoảng đều nhau, đếm số pixel rơi vào từng ô (h, s, v),
-   chuẩn hoá tổng = 1. Giữ được tổ hợp giữa 3 kênh (vd. "vàng *và* tối" khác "vàng *và* sáng").
-   Với 12 bin: mỗi bin H rộng 30°                                            -> 12 x 12 x 12 = 1728 chiều
-2. 6 thống kê tính trên histogram mịn 256 mức của từng kênh H, S, V, z ∈ [0, 1]
-   (Gonzalez & Woods, *Digital Image Processing*, phần mô tả kết cấu bằng thống kê):
-       mean m = Σ z·p(z)               std σ = sqrt(Σ (z - m)²·p(z))       skewness = μ3 / σ³
-       energy = Σ p(z)²                smoothness = 1 - 1 / (1 + σ²)       entropy = -Σ p(z)·log2 p(z)
-                                                                               -> 3 x 6 = 18 chiều
+HSV: ``cv2.COLOR_RGB2HSV_FULL`` -> H (sắc độ, góc 0-360° co về 0-255), S (độ bão hoà), V (độ sáng) đều 0..255.
+Histogram 3D đếm theo tổ hợp (h, s, v), nên phân biệt được vd. vàng sáng (vỏ chín) với vàng tối (đốm nâu).
 
-Tổng: bins³ + 18 (12 bin -> **1746 chiều**).
+6 thống kê của 1 histogram chuẩn hoá p(z), z ∈ [0, 1] (Gonzalez & Woods, *Digital Image Processing*):
+    mean m = Σ z·p(z)               std σ = sqrt(Σ (z - m)²·p(z))       skewness = μ3 / σ³
+    energy = Σ p(z)²                smoothness = 1 - 1 / (1 + σ²)       entropy = -Σ p(z)·log2 p(z)
+
+HOG: ảnh 128x128, 9 hướng, cell 16x16, block 2x2, L2-Hys -> 7 x 7 block x 4 cell x 9 = 1764 chiều.
+Thống kê HOG tính từ gradient [-1, 0, 1] của ảnh xám, trong mask đã co 3 pixel (bỏ viền quả, nơi nền tô trắng
+tạo cạnh giả). Khác HOG (phụ thuộc vị trí cell), chúng mô tả kết cấu chung của vỏ: đốm nâu, vết nhăn làm
+gradient mạnh và nhiều hướng hơn vỏ trơn.
 
 Lưu ý: H là góc trên vòng tròn màu (0 và 255 nằm sát nhau, đều là đỏ) nhưng mean / std / skewness tính
 như số thường. Vỏ chuối nằm trong dải xanh lá - vàng - nâu, xa chỗ nối vòng nên ảnh hưởng không đáng kể.
@@ -21,6 +27,8 @@ Pixel gần xám / trắng (S ≈ 0) có H = 0; điều này chủ yếu gặp �
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import cv2
 import numpy as np
 import pandas as pd
@@ -28,7 +36,7 @@ from joblib import Parallel, delayed
 from skimage.feature import hog
 from tqdm.auto import tqdm
 
-from .preprocess import read_mask, read_rgb
+from .preprocess import CLASS_NAMES, read_mask, read_rgb
 
 HSV_CHANNELS = ["H", "S", "V"]
 STAT_NAMES = ["mean", "std", "skewness", "energy", "smoothness", "entropy"]
@@ -132,34 +140,76 @@ def hog_stats(rgb: np.ndarray, mask: np.ndarray | None = None) -> np.ndarray:
                            [(m > EDGE_THRESHOLD).mean()]]).astype(np.float32)
 
 
-def feature_names(bins: int = 12) -> list[str]:
-    return (
-        [f"h{h:02d}_s{s:02d}_v{v:02d}" for h in range(bins) for s in range(bins) for v in range(bins)]
-        + [f"{c}_{s}" for c in HSV_CHANNELS for s in STAT_NAMES]
-    )
+BLOCKS = ("hsv_hist", "hsv_stats", "hog_gray", "hog_rgb", "hog_stats")
 
 
-def extract_hsv_features(
+def block_vector(block: str, rgb: np.ndarray, mask: np.ndarray | None) -> np.ndarray:
+    """Vector của 1 khối trong BLOCKS cho 1 ảnh."""
+    if block == "hsv_hist":
+        return hsv_hist(rgb, mask)
+    if block == "hsv_stats":
+        return hsv_stats(rgb, mask)
+    if block in ("hog_gray", "hog_rgb"):
+        return hog_features(rgb, mask, block.split("_")[1])
+    if block == "hog_stats":
+        return hog_stats(rgb, mask)
+    raise ValueError(f"Khối không hợp lệ {block!r}, chọn trong {BLOCKS}")
+
+
+def _cache_path(cache_dir, block: str, use_mask: bool) -> Path:
+    return Path(cache_dir) / f"{block}_{'mask' if use_mask else 'nomask'}.npz"
+
+
+def extract_features(
     df: pd.DataFrame,
-    use_mask: tuple[bool, ...] | list[bool] = (True, False),
-    bins: int = 12,
-    n_jobs: int = 16,
-) -> dict[bool, np.ndarray]:
-    """Đọc mỗi ảnh 1 lần, trích đặc trưng HSV cho các chế độ mask.
-    Trả về dict {use_mask: ma trận (N_ảnh, bins³ + 18)}.
+    blocks,
+    use_mask=(True, False),
+    cache_dir=None,
+    n_jobs: int = -1,
+) -> dict[tuple[str, bool], np.ndarray]:
+    """Trích các khối ``blocks`` cho mọi ảnh của ``df`` và mọi chế độ ``use_mask``.
+
+    Trả về dict {(khối, use_mask): ma trận (số ảnh x số chiều của khối)}. Mỗi ảnh và mask chỉ đọc 1 lần cho mọi
+    khối còn thiếu. Có ``cache_dir``: mỗi khối lưu ``<khối>_<mask|nomask>.npz`` kèm ``image_id``; lần sau chỉ dùng
+    lại khi ``image_id`` khớp đúng thứ tự của ``df``, ngược lại tính lại và ghi đè.
     """
-    need_mask = any(use_mask)
+    for b in blocks:
+        if b not in BLOCKS:
+            raise ValueError(f"Khối không hợp lệ {b!r}, chọn trong {BLOCKS}")
+    keys = [(b, m) for b in blocks for m in use_mask]
+    ids = np.asarray(df.image_id.astype(str), dtype=str)
+    feats, todo = {}, []
+    for key in keys:
+        path = _cache_path(cache_dir, *key) if cache_dir is not None else None
+        if path is not None and path.exists():
+            saved = np.load(path, allow_pickle=False)
+            if np.array_equal(saved["image_id"], ids):
+                feats[key] = saved["X"]
+                continue
+        todo.append(key)
 
-    def _process(img_path: str, mask_path: str) -> list[np.ndarray]:
-        rgb = read_rgb(img_path)
-        mask = read_mask(mask_path) if need_mask else None
-        return [np.concatenate([hsv_hist(rgb, mask if m else None, bins), hsv_stats(rgb, mask if m else None)]) for m in use_mask]
+    if todo:
+        need_mask = any(m for _, m in todo)
 
-    jobs = Parallel(n_jobs=n_jobs, batch_size=64, prefer="threads", return_as="generator")(
-        delayed(_process)(i, m) for i, m in zip(df.image_path, df.mask_path)
-    )
-    rows = list(tqdm(jobs, total=len(df), desc="Đặc trưng HSV", unit="ảnh"))
-    return {m: np.stack([r[j] for r in rows]) for j, m in enumerate(use_mask)}
+        def _process(img_path: str, mask_path: str) -> list[np.ndarray]:
+            rgb = read_rgb(img_path)
+            mask = read_mask(mask_path) if need_mask else None
+            return [block_vector(b, rgb, mask if m else None) for b, m in todo]
+
+        jobs = Parallel(n_jobs=n_jobs, batch_size=32, prefer="threads", return_as="generator")(
+            delayed(_process)(i, m) for i, m in zip(df.image_path, df.mask_path)
+        )
+        rows = list(tqdm(jobs, total=len(df), desc="Đặc trưng", unit="ảnh"))
+        for j, key in enumerate(todo):
+            X = np.stack([r[j] for r in rows]).astype(np.float32)
+            if not np.isfinite(X).all():
+                raise ValueError(f"Khối {key[0]} ({'mask' if key[1] else 'nomask'}) có NaN / inf")
+            feats[key] = X
+            if cache_dir is not None:
+                Path(cache_dir).mkdir(parents=True, exist_ok=True)
+                np.savez(_cache_path(cache_dir, *key), X=X, image_id=ids)
+
+    return {key: feats[key] for key in keys}
 
 
 def plot_color_features(image_path: str, mask_path: str, bins: int = 12, title: str = ""):
@@ -187,5 +237,25 @@ def plot_color_features(image_path: str, mask_path: str, bins: int = 12, title: 
     ax[2].set_title(f"Histogram 3D {bins}³ chiếu lên từng kênh", fontsize=9)
     ax[2].set_xlabel("Bin")
     ax[2].legend(fontsize=8)
+    fig.tight_layout()
+    return fig
+
+
+def plot_hog_examples(df: pd.DataFrame, n_per_class: int = 1, seed: int = 42):
+    """Minh hoạ HOG: hàng trên ảnh đã tô trắng nền + resize, hàng dưới ảnh HOG (gray), ``n_per_class`` ảnh mỗi lớp."""
+    import matplotlib.pyplot as plt
+
+    rows = [r for label in CLASS_NAMES
+            for r in df[df.label == label].sample(n_per_class, random_state=seed, replace=True).itertuples()]
+    fig, axes = plt.subplots(2, len(rows), figsize=(3 * len(rows), 6), squeeze=False)
+    for j, row in enumerate(rows):
+        img = prepare_hog(read_rgb(row.image_path), read_mask(row.mask_path))
+        _, vis = hog(cv2.cvtColor(img, cv2.COLOR_RGB2GRAY), visualize=True, **HOG_PARAMS)
+        axes[0, j].imshow(img)
+        axes[0, j].set_title(f"{row.dataset} | {row.label}", fontsize=8)
+        axes[1, j].imshow(vis, cmap="gray")
+        axes[1, j].set_title(f"HOG (cell {HOG_PARAMS['pixels_per_cell'][0]}px)", fontsize=8)
+    for ax in axes.ravel():
+        ax.axis("off")
     fig.tight_layout()
     return fig
