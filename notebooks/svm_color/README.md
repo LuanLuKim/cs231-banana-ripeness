@@ -1,79 +1,50 @@
-# `svm_color.ipynb`: SVM trên đặc trưng màu RGB
+# `svm_color.ipynb`: SVM trên histogram màu HSV
 
-Phân loại 4 mức độ chín (`Unripe`, `Half_Ripe`, `Ripe`, `Overripe`) chỉ dựa vào **màu vỏ chuối**.
+Phân loại 4 mức độ chín chỉ dựa vào **màu vỏ chuối**.
 
 ```
-ảnh 224×224 + mask Otsu ──► đặc trưng màu 66 chiều ──► StandardScaler ──► SVM (linear / RBF) ──► nhãn
+ảnh 224×224 + mask Otsu ──► HSV ──► histogram 3D 1728 chiều ──► StandardScaler ──► SVM tuyến tính ──► nhãn
 ```
 
-## Chạy trên Kaggle
+## Chạy
+
+**Kaggle**
 
 1. Đã chạy notebook `preprocessing` (output có `manifest.csv`, `images/`, `masks/`).
 2. Tạo notebook mới, **File → Import Notebook** → chọn `svm_color.ipynb`.
-3. **Settings → Internet = On** (cell đầu clone code `src/` từ GitHub, nhánh `main`). CPU là đủ, không cần GPU:
-   SVM của scikit-learn chỉ chạy trên CPU.
-4. **Add Input** = output của notebook `preprocessing`. Sửa `DATA_DIR` ở mục 1 thành thư mục chứa `manifest.csv`.
-5. **Run All**. Thanh tiến trình (`tqdm`) hiện số phần trăm và thời gian còn lại của bước trích đặc trưng
-   và từng cấu hình SVM. Xong thì **Save Version** để giữ `results.csv`.
+3. **Settings → Internet = On** (cell đầu clone code `src/` từ GitHub, nhánh `main`). CPU là đủ: SVM của
+   scikit-learn không dùng GPU.
+4. **Add Input** = output của notebook `preprocessing`; kiểm tra `DATA_DIR` ở mục 1.
+5. **Run All**, xong thì **Save Version** để giữ `results.csv`.
 
-## Notebook làm gì
+**Máy local** (dự phòng khi Kaggle chậm): đặt data ở `outputs/kaggle_preprocessing/banana_preprocessed` (hoặc đặt
+biến môi trường `BANANA_DATA_DIR`), mở notebook từ thư mục `notebooks/svm_color/`. Kết quả ở `outputs/svm_color/`; đặc trưng
+cache ở `outputs/features/` và dùng chung cho cả 4 notebook SVM.
 
-| Mục | Nội dung | Code dùng |
-|---|---|---|
-| 1. Tham số | Đường dẫn, số bin, kernel, lưới tham số SVM | |
-| 2. Đọc dữ liệu | Đọc `manifest.csv`, xem số ảnh mỗi tập | `src.preprocess.load_manifest` |
-| 3. Đặc trưng màu | Mỗi ảnh tính 2 vector: chỉ pixel trong mask, và cả ảnh | `src.features.extract_rgb_features` |
-| 4. Huấn luyện | 8 lần chạy = 2 cách chia × 2 kernel × 2 chế độ mask | `sklearn` `GridSearchCV`, `SVC` |
-| 5. Kết quả | Bảng macro-F1 ± std cho test và external | `src.evaluate.summary_table` |
-| 6. Cấu hình tốt nhất | Chọn theo **val**, vẽ ma trận nhầm lẫn, F1 từng lớp | `src.evaluate.plot_confusion` |
-| 7. Ảnh bị nhầm | Xem ảnh test nhầm `Half_Ripe → Ripe` (đổi được) | |
+## Đặc trưng
 
-### Đặc trưng màu (66 chiều)
+### Histogram 3D HSV (`hsv_hist`, 1728 chiều)
 
-Với mỗi kênh R, G, B, chỉ lấy pixel trong mask (nếu dùng mask):
+Ảnh đổi sang HSV (`cv2.COLOR_RGB2HSV_FULL`): **H** (sắc độ: màu gì), **S** (độ bão hoà: rực hay nhạt), **V** (độ sáng),
+cả 3 kênh 0..255. Khác RGB, màu và độ sáng nằm ở các kênh riêng, nên cùng một quả chụp sáng hay tối có H gần như
+không đổi. Mỗi kênh chia 12 khoảng (bin H rộng 30°), đếm pixel theo **tổ hợp** (h, s, v) → 12³ = 1728 ô, tổng = 1.
+Nhờ đếm theo tổ hợp, vàng sáng (vỏ chín) khác vàng tối (đốm nâu). Chuối xanh → vàng → nâu nên độ chín đọc gần như
+trực tiếp từ H. Với mask, chỉ đếm pixel vỏ chuối.
 
-- **Histogram 16 bin**, chuẩn hoá tổng = 1 → 3 × 16 = 48 chiều. Cho biết màu nào chiếm bao nhiêu phần vỏ.
-- **6 thống kê của histogram** (Gonzalez & Woods): mean, std, skewness, energy, smoothness, entropy → 3 × 6 = 18 chiều.
+## Huấn luyện
 
-Chuối xanh → vàng → nâu nên phân bố kênh R và G thay đổi rõ theo độ chín. Mask Otsu bỏ nền, để histogram
-chỉ phản ánh vỏ chuối.
+Giống nhau ở cả 4 notebook SVM, xem mục *Nhánh SVM* trong [`README.md`](../../README.md) gốc: SVM tuyến tính
+(`LinearSVC`, hinge loss), `GridSearchCV` chọn `C ∈ {0.0001, 0.001, 0.01, 0.1, 1}` trên 5 fold theo nhóm,
+cân bằng khối khi ghép nhiều khối đặc trưng. Mỗi notebook train **cả có mask và không mask** và in bảng so sánh.
 
-### Huấn luyện và chọn tham số
+Số lần chạy: 4 = 2 cách chia × 2 chế độ mask. Tên cấu hình: `linear_<mask|nomask>`, vd. `linear_mask`.
 
-- `Pipeline(StandardScaler, SVC)`: chuẩn hoá chỉ học trên phần train của từng fold, không rò rỉ.
-- `class_weight="balanced"`: bù cho số ảnh không đều giữa các lớp.
-- `GridSearchCV(..., cv=PredefinedSplit(cv_fold))`: dùng **5 fold theo nhóm** đã chia sẵn trong manifest,
-  nên ảnh gần trùng (và 4 góc chụp của cùng 1 quả trong BananaID) không bị tách sang 2 fold. Chấm theo macro-F1.
-- Tốc độ: `n_jobs=N_JOBS` (mặc định -1 = mọi lõi CPU) chạy song song các lần fit; `SVC(cache_size=500)` cho libsvm
-  giữ nhiều giá trị kernel hơn trong bộ nhớ. Thanh tiến trình đếm số lần fit đã xong (móc vào `joblib`,
-  thư viện mà `GridSearchCV` dùng để chạy song song).
-- Lưới tham số: linear `C ∈ {0.01, 0.1, 1, 10}`; RBF `C ∈ {0.1, 1, 10, 100}`, `gamma ∈ {scale, 0.01, 0.1}`.
-- Điều kiện dừng: `SVC` giải bằng SMO (libsvm), không train theo epoch mà chạy đến khi hội tụ (`tol=1e-3`).
-  Bài toán SVM lồi nên hội tụ là đạt nghiệm tối ưu duy nhất; độ phức tạp mô hình do `C` / `gamma` quyết định.
-  `max_iter=MAX_ITER` (1 000 000) chỉ là ngưỡng an toàn chống chạy treo. Sau khi fit, số vòng SMO thực tế của
-  mô hình tốt nhất (`n_iter`, lấy lớn nhất trong các bộ one-vs-one) được in ra và lưu vào `results.csv`;
-  nếu chạm ngưỡng thì notebook in cảnh báo và cột `converged` = `False`.
-
-Quy tắc dùng dữ liệu: **train** để chọn tham số → **val** để chọn cấu hình → **test / external** chỉ để báo cáo.
-
-### Hai cách chia (`SCHEMES`)
-
-- `mixed`: gộp 3 dataset rồi chia train / val / test → test **cùng miền** với train.
-- `external`: train / val / test từ BananaID + BananaRipeness_GitHub; **BananaImageBD để riêng** làm tập kiểm định
-  ngoài. Điểm external thấp hơn nhiều so với test cho thấy mô hình nhạy với thay đổi miền (máy chụp, nền, giống chuối).
-
-## Kết quả lưu ở `/kaggle/working/svm_color/`
+## Kết quả lưu ở `/kaggle/working/svm_color/` (local: `outputs/svm_color/`)
 
 | File | Nội dung |
 |---|---|
-| `results.csv` | 1 dòng = (cấu hình, cách chia, tập đánh giá): accuracy, precision / recall / F1 macro, `*_std` (bootstrap 1000 lần), F1 từng lớp, ma trận nhầm lẫn `cm`, `best_params`, `cv_f1`, `n_iter`, `converged`. Notebook `compare` đọc file này. |
-| `confusion_best.png` | Ma trận nhầm lẫn của cấu hình tốt nhất (test và external) |
-
-Tên cấu hình: `<kernel>_<mask|nomask>`, vd. `rbf_mask`.
-
-## Muốn thử thêm
-
-Chỉ cần sửa mục 1: đổi `BINS` (8, 32), mở rộng `PARAM_GRID`, hoặc bỏ bớt lựa chọn luôn thua để chạy nhanh hơn.
+| `results.csv` | 1 dòng = (cấu hình, cách chia, tập đánh giá): accuracy, precision / recall / F1 macro, `*_std` (bootstrap 1000 lần), F1 từng lớp, ma trận nhầm lẫn `cm`, `best_params`, `cv_f1`, `n_features`, `n_iter`, `converged`, `best_at_edge`, `fit_seconds`. Notebook `compare` đọc file này. |
+| `confusion_best.png` | Ma trận nhầm lẫn của cấu hình tốt nhất theo val (test và external) |
 
 ## Công trình liên quan (cách làm tương tự)
 
