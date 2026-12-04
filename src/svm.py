@@ -12,11 +12,13 @@ Mỗi mô hình là 1 cách ghép các khối đặc trưng của ``src/features
 Ghép khối có cân bằng (``BlockWeights``): sau ``StandardScaler`` mỗi cột có thang đo như nhau, nên khối nhiều chiều
 (HOG 1764) lấn át khối ít chiều (plus 34) trong khoảng cách giữa 2 ảnh. Nhân cột của khối b với
 ``w_b = sqrt(D / (k * d_b))`` (D = tổng số chiều, k = số khối, d_b = số chiều khối b) thì mỗi khối đóng góp ngang
-nhau, còn tổng thang đo giữ nguyên như khi không cân bằng (nên dùng chung được lưới ``gamma``). 1 khối -> w = 1.
+nhau, còn tổng thang đo giữ nguyên như khi không cân bằng (nên dùng chung được 1 lưới C). 1 khối -> w = 1.
 
-Chỉ dùng SVM kernel RBF, GridSearch C và gamma. Lưới không có C ≥ 10: C lớn làm SMO (libsvm) hội tụ rất chậm
-trên dữ liệu chồng lấn giữa các lớp.
-``max_iter`` chỉ là ngưỡng an toàn chống chạy treo; SVM vẫn dừng theo ``tol=1e-3``.
+Bộ phân loại: **SVM tuyến tính** (siêu phẳng w·x + b, soft-margin, hinge loss), GridSearch chỉ tham số C.
+Dùng ``LinearSVC`` (liblinear) thay vì ``SVC(kernel="linear")`` (libsvm): cùng mô hình nhưng liblinear làm việc
+trực tiếp với w, không cần ma trận kernel giữa từng cặp ảnh, nên nhanh hơn nhiều. 4 lớp -> one-vs-rest
+(4 siêu phẳng). Lưới không có C ≥ 10 (C lớn hội tụ chậm). ``max_iter`` chỉ là ngưỡng an toàn; SVM vẫn dừng theo
+``tol=1e-4``, chạm ngưỡng thì cột ``converged = False``.
 """
 from __future__ import annotations
 
@@ -31,7 +33,7 @@ from sklearn.base import BaseEstimator, TransformerMixin
 from sklearn.model_selection import GridSearchCV, ParameterGrid, PredefinedSplit
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
-from sklearn.svm import SVC
+from sklearn.svm import LinearSVC
 from tqdm.auto import tqdm
 
 from .evaluate import evaluate
@@ -43,11 +45,11 @@ MODELS = {
     "svm_hog_color": ["hog", "hsv_hist"],
     "svm_full_plus": ["hog", "hsv_hist", "plus"],
 }
-# chỉ kernel RBF (ranh giới cong): tìm C và gamma; kernel linear chậm và kém hơn trên dữ liệu chồng lấn nên bỏ
+# chỉ SVM tuyến tính (siêu phẳng): tìm C; không có C ≥ 10
 PARAM_GRID = {
-    "rbf": {"C": [0.3, 1, 3], "gamma": ["scale", 1e-4, 1e-3]},
+    "linear": {"C": [0.0001, 0.001, 0.01, 0.1, 1]},
 }
-MAX_ITER = 1_000_000
+MAX_ITER = 10_000          # số vòng tối đa của liblinear (mỗi vòng duyệt toàn bộ train)
 
 
 def uses_hog(model: str) -> bool:
@@ -112,40 +114,41 @@ def tqdm_joblib(bar):
         bar.close()
 
 
-def fit_svm(X, y, folds, kernel: str, sizes: tuple, n_jobs: int = -1, desc: str = "", seed: int = 42) -> GridSearchCV:
-    """GridSearchCV trên PARAM_GRID[kernel] với 5 fold cho trước; Pipeline(StandardScaler, BlockWeights, SVC)."""
+def fit_svm(X, y, folds, sizes: tuple, n_jobs: int = -1, desc: str = "", seed: int = 42) -> GridSearchCV:
+    """GridSearchCV trên PARAM_GRID["linear"] với 5 fold cho trước; Pipeline(StandardScaler, BlockWeights, LinearSVC)."""
     model = Pipeline([
         ("scaler", StandardScaler()),
         ("blocks", BlockWeights(sizes)),
-        ("svm", SVC(kernel=kernel, class_weight="balanced", random_state=seed, cache_size=500, max_iter=MAX_ITER)),
+        ("svm", LinearSVC(loss="hinge", dual=True, class_weight="balanced", random_state=seed, max_iter=MAX_ITER)),
     ])
-    grid = {f"svm__{name}": values for name, values in PARAM_GRID[kernel].items()}
+    grid = {f"svm__{name}": values for name, values in PARAM_GRID["linear"].items()}
     search = GridSearchCV(model, grid, scoring="f1_macro", cv=PredefinedSplit(folds), n_jobs=n_jobs)
     n_fits = len(ParameterGrid(grid)) * search.cv.get_n_splits()
-    with tqdm_joblib(tqdm(total=n_fits, desc=desc or kernel, leave=False)):
+    with tqdm_joblib(tqdm(total=n_fits, desc=desc or "linear", leave=False)):
         search.fit(X, y)
     return search
 
 
-def _at_edge(kernel: str, best: dict) -> bool:
+def _at_edge(best: dict) -> bool:
     """C tốt nhất nằm ở mép lưới -> lưới có thể đang chặn tham số tốt hơn."""
-    grid = PARAM_GRID[kernel]["C"]
+    grid = PARAM_GRID["linear"]["C"]
     return best["C"] in (min(grid), max(grid))
 
 
-def run_experiments(df: pd.DataFrame, feats: dict, model: str, use_mask=(True, False), kernels=("rbf",),
+def run_experiments(df: pd.DataFrame, feats: dict, model: str, use_mask=(True, False),
                     schemes=("mixed", "external"), hog_modes=("gray", "rgb"), n_jobs: int = -1, seed: int = 42):
-    """Mọi (cách chia, kernel, hog_mode, mask) của ``model`` -> (results DataFrame, preds).
+    """Mọi (cách chia, hog_mode, mask) của ``model`` -> (results DataFrame, preds).
 
     results: 1 dòng = (cách chia, cấu hình, tập đánh giá), đúng định dạng ``src/evaluate.py`` + cột thêm.
     preds[(config, scheme)] = dự đoán trên mọi ảnh của ``df``.
     """
     y = df.label_idx.to_numpy()
     modes = list(hog_modes) if uses_hog(model) else [None]
-    runs = [(s, k, h, m) for s in schemes for k in kernels for h in modes for m in use_mask]
+    kernel = "linear"
+    runs = [(s, h, m) for s in schemes for h in modes for m in use_mask]
     rows, preds = [], {}
 
-    for scheme, kernel, hog_mode, mask in tqdm(runs, desc=model):
+    for scheme, hog_mode, mask in tqdm(runs, desc=model):
         split = df[f"split_{scheme}"].to_numpy()
         train = split == "train"
         folds = df.loc[train, f"cv_fold_{scheme}"].to_numpy()
@@ -154,11 +157,11 @@ def run_experiments(df: pd.DataFrame, feats: dict, model: str, use_mask=(True, F
         config = f"{kernel}_{hog_mode}_{mask_name}" if hog_mode else f"{kernel}_{mask_name}"
 
         t0 = time.time()
-        search = fit_svm(X[train], y[train], folds, kernel, sizes, n_jobs, desc=f"{scheme} {config}", seed=seed)
+        search = fit_svm(X[train], y[train], folds, sizes, n_jobs, desc=f"{scheme} {config}", seed=seed)
         fit_seconds = time.time() - t0
         pred = search.predict(X)
         preds[config, scheme] = pred
-        n_iter = int(search.best_estimator_.named_steps["svm"].n_iter_.max())   # lớn nhất trong các cặp one-vs-one
+        n_iter = int(np.max(search.best_estimator_.named_steps["svm"].n_iter_))  # lớn nhất trong 4 siêu phẳng
         best = {k.replace("svm__", ""): v for k, v in search.best_params_.items()}
 
         info = {
@@ -168,7 +171,7 @@ def run_experiments(df: pd.DataFrame, feats: dict, model: str, use_mask=(True, F
             "cv_f1": search.best_score_,
             "cv_f1_std": search.cv_results_["std_test_score"][search.best_index_],
             "n_iter": n_iter, "converged": n_iter < MAX_ITER,
-            "best_at_edge": _at_edge(kernel, best), "fit_seconds": round(fit_seconds, 1),
+            "best_at_edge": _at_edge(best), "fit_seconds": round(fit_seconds, 1),
         }
         new_rows = [{**info, "split": part, **evaluate(y[split == part], pred[split == part], seed=seed)}
                     for part in ("val", "test", "external") if (split == part).any()]
@@ -180,7 +183,7 @@ def run_experiments(df: pd.DataFrame, feats: dict, model: str, use_mask=(True, F
         if not info["converged"]:
             tqdm.write(f"  CẢNH BÁO: {scheme} {config} chạm max_iter, SVM chưa hội tụ")
         if info["best_at_edge"]:
-            tqdm.write(f"  Lưu ý: {scheme} {config} chọn C = {best['C']} ở mép lưới {PARAM_GRID[kernel]['C']}")
+            tqdm.write(f"  Lưu ý: {scheme} {config} chọn C = {best['C']} ở mép lưới {PARAM_GRID['linear']['C']}")
 
     return pd.DataFrame(rows), preds
 
