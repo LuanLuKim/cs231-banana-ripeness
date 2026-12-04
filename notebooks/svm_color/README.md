@@ -11,7 +11,7 @@ Phân loại 4 mức độ chín (`Unripe`, `Half_Ripe`, `Ripe`, `Overripe`) ch�
 1. Đã chạy notebook `preprocessing` (output có `manifest.csv`, `images/`, `masks/`).
 2. Tạo notebook mới, **File → Import Notebook** → chọn `svm_color.ipynb`.
 3. **Settings → Internet = On** (cell đầu clone code `src/` từ GitHub, nhánh `main`). CPU là đủ, không cần GPU:
-   SVM của scikit-learn chỉ chạy trên CPU, và với vài nghìn ảnh thì CPU đã đủ nhanh.
+   SVM của scikit-learn chỉ chạy trên CPU.
 4. **Add Input** = output của notebook `preprocessing`. Sửa `DATA_DIR` ở mục 1 thành thư mục chứa `manifest.csv`.
 5. **Run All**. Thanh tiến trình (`tqdm`) hiện số phần trăm và thời gian còn lại của bước trích đặc trưng
    và từng cấu hình SVM. Xong thì **Save Version** để giữ `results.csv`.
@@ -23,7 +23,7 @@ Phân loại 4 mức độ chín (`Unripe`, `Half_Ripe`, `Ripe`, `Overripe`) ch�
 | 1. Tham số | Đường dẫn, số bin, kernel, lưới tham số SVM | |
 | 2. Đọc dữ liệu | Đọc `manifest.csv`, xem số ảnh mỗi tập | `src.preprocess.load_manifest` |
 | 3. Đặc trưng màu | Mỗi ảnh tính 2 vector: chỉ pixel trong mask, và cả ảnh | `src.features.extract_rgb_features` |
-| 4. Huấn luyện | 8 lần chạy = 2 cách chia × 2 kernel × 2 chế độ mask | `src.svm.svm_grid_search` (`sklearn` `SVC`) |
+| 4. Huấn luyện | 8 lần chạy = 2 cách chia × 2 kernel × 2 chế độ mask | `sklearn` `GridSearchCV`, `SVC` |
 | 5. Kết quả | Bảng macro-F1 ± std cho test và external | `src.evaluate.summary_table` |
 | 6. Cấu hình tốt nhất | Chọn theo **val**, vẽ ma trận nhầm lẫn, F1 từng lớp | `src.evaluate.plot_confusion` |
 | 7. Ảnh bị nhầm | Xem ảnh test nhầm `Half_Ripe → Ripe` (đổi được) | |
@@ -40,14 +40,13 @@ chỉ phản ánh vỏ chuối.
 
 ### Huấn luyện và chọn tham số
 
-- `StandardScaler` rồi `SVC`: chuẩn hoá chỉ học trên phần train của từng fold, không rò rỉ.
+- `Pipeline(StandardScaler, SVC)`: chuẩn hoá chỉ học trên phần train của từng fold, không rò rỉ.
 - `class_weight="balanced"`: bù cho số ảnh không đều giữa các lớp.
-- `svm_grid_search` (`src/svm.py`): dùng **5 fold theo nhóm** đã chia sẵn trong manifest (cột `cv_fold_<cách chia>`),
-  nên ảnh gần trùng (và 4 góc chụp của cùng 1 quả trong BananaID) không bị tách sang 2 fold. Chấm theo macro-F1,
-  chọn tham số có CV trung bình cao nhất rồi huấn luyện lại trên toàn bộ train.
-  Cho cùng kết quả với `GridSearchCV(Pipeline(StandardScaler, SVC), cv=PredefinedSplit(cv_fold))` nhưng nhanh hơn:
-  ma trận kernel tính sẵn 1 lần bằng numpy (đa luồng) rồi đưa vào `SVC(kernel="precomputed")`, và các lần fit
-  (fold × tham số) chạy song song trên mọi lõi CPU (`N_JOBS`).
+- `GridSearchCV(..., cv=PredefinedSplit(cv_fold))`: dùng **5 fold theo nhóm** đã chia sẵn trong manifest,
+  nên ảnh gần trùng (và 4 góc chụp của cùng 1 quả trong BananaID) không bị tách sang 2 fold. Chấm theo macro-F1.
+- Tốc độ: `n_jobs=N_JOBS` (mặc định -1 = mọi lõi CPU) chạy song song các lần fit; `SVC(cache_size=500)` cho libsvm
+  giữ nhiều giá trị kernel hơn trong bộ nhớ. Thanh tiến trình đếm số lần fit đã xong (móc vào `joblib`,
+  thư viện mà `GridSearchCV` dùng để chạy song song).
 - Lưới tham số: linear `C ∈ {0.01, 0.1, 1, 10}`; RBF `C ∈ {0.1, 1, 10, 100}`, `gamma ∈ {scale, 0.01, 0.1}`.
 
 Quy tắc dùng dữ liệu: **train** để chọn tham số → **val** để chọn cấu hình → **test / external** chỉ để báo cáo.
