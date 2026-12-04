@@ -29,7 +29,7 @@ Classification Using a Simple CNN Model Trained with Real and Synthetic Datasets
 doi:10.5220/0011654600003417.
 
 Lưu ý khi báo cáo:
-- Ánh xạ nhãn giữa 3 dataset là **xấp xỉ**, nhất là Class A–D của dataset thứ 3 (`LABEL_MAP` trong `src/preprocess.py`).
+- Ánh xạ nhãn giữa 3 dataset là **xấp xỉ**, nhất là Class A–D của dataset thứ 3 (`LABEL_MAP` trong notebook `preprocessing`).
 - "Chia theo nhóm" = nhóm ảnh gần trùng (dHash) **cộng** 4 góc chụp của cùng 1 quả với BananaID (ID quả lấy từ tên
   file `<Giống>_<Nhãn>_<Góc>_<ID>`, 490 quả × 4 góc; cột `fruit_id` trong manifest). BananaImageBD và
   BananaRipeness_GitHub không có ID quả nên chỉ tách được ảnh gần trùng, không đảm bảo tách theo quả.
@@ -37,13 +37,9 @@ Lưu ý khi báo cáo:
 ## Cấu trúc
 
 ```
-src/
-  preprocess.py     thu thập → loại trùng → gom nhóm → chia tập → mask Otsu → lưu ảnh + manifest.csv
-  features.py       5 khối đặc trưng: histogram 3D HSV, thống kê HSV, HOG gray / rgb, thống kê HOG; cache .npz
-  svm.py            dùng chung cho 4 mô hình SVM: ghép khối có cân bằng, GridSearchCV, results.csv
-  evaluate.py       độ đo, std bootstrap, ma trận nhầm lẫn, định dạng results.csv chung
 notebooks/
-  preprocessing.ipynb    chạy 1 lần cho cả nhóm → Kaggle Dataset dùng chung
+  preprocessing.ipynb    thu thập → loại trùng → gom nhóm → chia tập → mask Otsu → ảnh + manifest.csv
+                         (chạy 1 lần cho cả nhóm → Kaggle Dataset dùng chung)
   svm_color/             svm_color.ipynb + README.md       histogram màu HSV + SVM
   svm_hog/               svm_hog.ipynb + README.md         HOG + SVM
   svm_hog_color/         svm_hog_color.ipynb + README.md   HOG + màu + SVM
@@ -53,24 +49,16 @@ notebooks/
   eda.ipynb              khám phá dữ liệu ban đầu
 ```
 
-Code trong `src/` là các hàm dùng chung (đọc dữ liệu, đặc trưng, huấn luyện SVM, đánh giá). **Tham số ghi ở đầu mỗi
-notebook** (biến viết hoa), không có file cấu hình riêng. Các notebook mô hình có cùng bố cục: tham số → đọc dữ liệu → đặc trưng → huấn luyện → kết quả → cấu hình tốt nhất theo val → phân tích lỗi.
+**Mọi code nằm trong notebook**, không có file `.py` riêng: mỗi notebook tự chứa hàm nó cần. Phần đọc ảnh và đánh
+giá (mục *Hàm dùng chung*) giống hệt nhau ở mọi notebook mô hình, nên `results.csv` có cùng định dạng; sửa phần này
+thì sửa ở mọi notebook. **Tham số ghi ở đầu mỗi notebook** (biến viết hoa), không có file cấu hình riêng.
+Các notebook mô hình có cùng bố cục: tham số → hàm dùng chung → đọc dữ liệu → đặc trưng → huấn luyện → kết quả →
+cấu hình tốt nhất theo val → phân tích lỗi.
 
 ## Chạy trên Kaggle
 
-Cell đầu của mỗi notebook clone code từ GitHub (cần bật **Settings → Internet = On**):
-
-```python
-!rm -rf /tmp/code
-!git clone -q --depth 1 -b main https://github.com/LuanLuKim/cs231-banana-ripeness.git /tmp/code
-import sys
-sys.path.insert(0, "/tmp/code")
-```
-
-Notebook SVM và `compare` tự nhận biết đang chạy trên Kaggle hay máy local: local thì dùng thẳng thư mục repo,
-không clone.
-
-Sửa code → push lên GitHub → chạy lại cell này là dùng code mới (cell tự xoá module cũ, không cần restart).
+Mỗi notebook: tạo notebook mới trên Kaggle, **File → Import Notebook** → chọn file `.ipynb`, Add Input, sửa đường dẫn ở
+mục *Tham số*, Run All. Chỉ `resnet18` cần **Internet = On** (tải trọng số ImageNet); các notebook khác chạy không cần Internet.
 
 1. **`preprocessing.ipynb`** (1 lần cho cả nhóm): Add Input 3 dataset ở bảng trên, điền `DATASET_DIRS`, Run All.
    Save Version → tab Output → **New Dataset** (vd. `banana-preprocessed`).
@@ -82,7 +70,8 @@ Sửa code → push lên GitHub → chạy lại cell này là dùng code mới 
 
 ## Nhánh SVM
 
-4 notebook SVM dùng chung `src/features.py` và `src/svm.py`, chỉ khác nhau ở các khối đặc trưng được ghép:
+4 notebook SVM có cùng bố cục và cùng cách huấn luyện, chỉ khác nhau ở các khối đặc trưng được ghép
+(mỗi notebook chỉ chứa code của các khối nó dùng):
 
 | Mô hình | Khối đặc trưng | Số chiều | Trả lời câu hỏi |
 |---|---|---|---|
@@ -94,20 +83,19 @@ Sửa code → push lên GitHub → chạy lại cell này là dùng code mới 
 - **Bộ phân loại:** SVM tuyến tính, tức soft-margin SVM tìm siêu phẳng w·x + b với margin lớn nhất (hinge loss).
   Dùng `LinearSVC` (liblinear) thay vì `SVC(kernel="linear")` (libsvm): cùng mô hình, nhưng liblinear làm việc
   trực tiếp với w, không cần ma trận kernel giữa từng cặp ảnh, nên nhanh hơn nhiều. 4 lớp → one-vs-rest.
-- **Pipeline:** `StandardScaler` → `BlockWeights` → `LinearSVC(loss="hinge", class_weight="balanced")`.
-  `BlockWeights` nhân cột của khối b với `sqrt(D / (k · d_b))` (D = tổng số chiều, k = số khối, d_b = số chiều khối b)
+- **Pipeline:** `StandardScaler` → `BlockWeights` (chỉ ở `svm_hog_color`, `svm_full_plus`) →
+  `LinearSVC(loss="hinge", class_weight="balanced")`. `BlockWeights` nhân cột của khối b với `sqrt(D / (k · d_b))` (D = tổng số chiều, k = số khối, d_b = số chiều khối b)
   để mỗi khối đóng góp ngang nhau, khối ít chiều (plus 34) không bị khối nhiều chiều (HOG 1764) lấn át.
 - **Chọn tham số:** `GridSearchCV` chọn `C ∈ {0.0001, 0.001, 0.01, 0.1, 1}` (không có C ≥ 10: hội tụ chậm).
-  `best_at_edge = True` khi C tốt nhất nằm ở mép lưới; `converged = False` khi chạm `max_iter`.
+  `best_at_edge = True` khi C tốt nhất nằm ở mép lưới; `converged = False` khi chạm `MAX_ITER`.
+  `PARAM_GRID` và `MAX_ITER` ở mục *Tham số* của từng notebook.
 - **Mask:** mỗi notebook train cả có mask (chỉ pixel vỏ chuối) và không mask (cả ảnh) và in bảng so sánh;
   `compare` có bảng tương tự cho cả 4 mô hình. Mô hình có HOG chạy thêm 2 chế độ `gray` / `rgb`.
-- **Chạy:** trên Kaggle (CPU), hoặc trên máy local khi Kaggle chậm: đặt data ở
-  `outputs/kaggle_preprocessing/banana_preprocessed`, đặc trưng được cache ở `outputs/features/` và dùng chung cho
-  cả 4 notebook. Sau đó upload các `results.csv` để chạy `compare` trên Kaggle.
+- **Chạy:** trên Kaggle, CPU là đủ (SVM của scikit-learn không dùng GPU).
 
 ## Cách làm
 
-**Tiền xử lý** (`src/preprocess.py`):
+**Tiền xử lý** (notebook `preprocessing`):
 1. Thu thập ảnh, nhãn = tên thư mục cha (ánh xạ về 4 lớp), bỏ thư mục augmented / synthetic.
 2. Loại trùng: MD5 trùng khác nhãn → bỏ cả hai; MD5 trùng cùng nhãn → giữ 1;
    dHash 256 bit khác ≤ 6 bit cùng nhãn → giữ ảnh lớn nhất; gần giống nhưng khác nhãn → chỉ ghi ra để xem tay.
@@ -123,7 +111,7 @@ Sửa code → push lên GitHub → chạy lại cell này là dùng code mới 
 Cấu hình tốt nhất của mỗi mô hình chọn theo **val**, không theo test.
 **Độ lệch chuẩn:** bootstrap 1000 lần trên tập đánh giá (ResNet: thêm std giữa 3 seed).
 
-**`results.csv`** (mọi notebook mô hình, xem `src/evaluate.py`): 1 dòng = (mô hình, cấu hình, cách chia, tập đánh giá),
+**`results.csv`** (mọi notebook mô hình, hàm `evaluate` ở mục *Hàm dùng chung*): 1 dòng = (mô hình, cấu hình, cách chia, tập đánh giá),
 cột `model, config, scheme, split, n, accuracy, precision_macro, recall_macro, f1_macro`, các cột `*_std`,
 `f1_<lớp>`, `cm` (ma trận nhầm lẫn JSON).
 
@@ -153,16 +141,16 @@ Các phương pháp lấy từ những nguồn sau:
 
 | Bước | Phương pháp | Nguồn | File |
 |---|---|---|---|
-| Loại trùng, gom nhóm ảnh gần trùng | dHash (difference hash) 16×16 = 256 bit, khoảng cách Hamming | [3] | `src/preprocess.py` |
-| Chia tập | Chia theo nhóm, phân tầng theo (nhãn × dataset); 5 fold CV trên train | [9] (`StratifiedGroupKFold`) | `src/preprocess.py` |
-| Đưa ảnh về 224×224 | Pad vuông bằng lặp pixel biên + resize INTER_AREA | [10] | `src/preprocess.py` |
-| Tách nền | Ngưỡng Otsu trên kênh S của HSV, mở/đóng hình thái học, giữ thành phần liên thông lớn, lấp lỗ | [1], [2], [10] | `src/preprocess.py` |
-| Đặc trưng màu | Đổi sang HSV; histogram 3D H × S × V (12³ ô) + mô-men thống kê của histogram từng kênh (mean, std, skewness, energy, smoothness, entropy) | [4], [2] | `src/features.py` |
-| Phân loại | SVM tuyến tính (`LinearSVC`, hinge loss), ghép khối có cân bằng; chọn C bằng GridSearchCV theo fold nhóm, scoring macro-F1 | [5], [9] | `src/svm.py` |
-| Đặc trưng HOG | Histogram of Oriented Gradients (`skimage.feature.hog`) + thống kê gradient (hướng, độ lớn, mật độ cạnh) | [6], [11], [4] | `src/features.py` |
+| Loại trùng, gom nhóm ảnh gần trùng | dHash (difference hash) 16×16 = 256 bit, khoảng cách Hamming | [3] | `notebooks/preprocessing.ipynb` |
+| Chia tập | Chia theo nhóm, phân tầng theo (nhãn × dataset); 5 fold CV trên train | [9] (`StratifiedGroupKFold`) | `notebooks/preprocessing.ipynb` |
+| Đưa ảnh về 224×224 | Pad vuông bằng lặp pixel biên + resize INTER_AREA | [10] | `notebooks/preprocessing.ipynb` |
+| Tách nền | Ngưỡng Otsu trên kênh S của HSV, mở/đóng hình thái học, giữ thành phần liên thông lớn, lấp lỗ | [1], [2], [10] | `notebooks/preprocessing.ipynb` |
+| Đặc trưng màu | Đổi sang HSV; histogram 3D H × S × V (12³ ô) + mô-men thống kê của histogram từng kênh (mean, std, skewness, energy, smoothness, entropy) | [4], [2] | `notebooks/svm_color/`, `svm_hog_color/`, `svm_full_plus/` |
+| Phân loại | SVM tuyến tính (`LinearSVC`, hinge loss), ghép khối có cân bằng; chọn C bằng GridSearchCV theo fold nhóm, scoring macro-F1 | [5], [9] | 4 notebook `svm_*` |
+| Đặc trưng HOG | Histogram of Oriented Gradients (`skimage.feature.hog`) + thống kê gradient (hướng, độ lớn, mật độ cạnh) | [6], [11], [4] | `notebooks/svm_hog/`, `svm_hog_color/`, `svm_full_plus/` |
 | CNN | ResNet18 tiền huấn luyện ImageNet, fine-tune | [7], [13], [12] | `notebooks/resnet18/` |
 | Giải thích | Grad-CAM | [8] | `notebooks/resnet18/` |
-| Đánh giá | accuracy, precision / recall / F1 macro, ma trận nhầm lẫn; độ lệch chuẩn bootstrap | [14], [9] | `src/evaluate.py` |
+| Đánh giá | accuracy, precision / recall / F1 macro, ma trận nhầm lẫn; độ lệch chuẩn bootstrap | [14], [9] | mục *Hàm dùng chung* của mọi notebook mô hình |
 
 1. Otsu, N. (1979). A threshold selection method from gray-level histograms. *IEEE Transactions on Systems, Man, and Cybernetics*, 9(1), 62–66.
 2. Smith, A. R. (1978). Color gamut transform pairs. *ACM SIGGRAPH Computer Graphics*, 12(3), 12–19. (không gian màu HSV)

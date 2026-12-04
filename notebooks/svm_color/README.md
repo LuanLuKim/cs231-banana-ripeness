@@ -8,18 +8,11 @@ Phân loại 4 mức độ chín chỉ dựa vào **màu vỏ chuối**.
 
 ## Chạy
 
-**Kaggle**
-
 1. Đã chạy notebook `preprocessing` (output có `manifest.csv`, `images/`, `masks/`).
 2. Tạo notebook mới, **File → Import Notebook** → chọn `svm_color.ipynb`.
-3. **Settings → Internet = On** (cell đầu clone code `src/` từ GitHub, nhánh `main`). CPU là đủ: SVM của
-   scikit-learn không dùng GPU.
+3. Không cần Internet; CPU là đủ (SVM của scikit-learn không dùng GPU). Mọi code nằm trong notebook.
 4. **Add Input** = output của notebook `preprocessing`; kiểm tra `DATA_DIR` ở mục 1.
 5. **Run All**, xong thì **Save Version** để giữ `results.csv`.
-
-**Máy local** (dự phòng khi Kaggle chậm): đặt data ở `outputs/kaggle_preprocessing/banana_preprocessed` (hoặc đặt
-biến môi trường `BANANA_DATA_DIR`), mở notebook từ thư mục `notebooks/svm_color/`. Kết quả ở `outputs/svm_color/`; đặc trưng
-cache ở `outputs/features/` và dùng chung cho cả 4 notebook SVM.
 
 ## Đặc trưng
 
@@ -39,7 +32,7 @@ cân bằng khối khi ghép nhiều khối đặc trưng. Mỗi notebook train 
 
 Số lần chạy: 4 = 2 cách chia × 2 chế độ mask. Tên cấu hình: `linear_<mask|nomask>`, vd. `linear_mask`.
 
-## Kết quả lưu ở `/kaggle/working/svm_color/` (local: `outputs/svm_color/`)
+## Kết quả lưu ở `/kaggle/working/svm_color/`
 
 | File | Nội dung |
 |---|---|

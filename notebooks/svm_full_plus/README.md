@@ -8,18 +8,11 @@ HOG 1764 ‖ histogram HSV 1728 ‖ plus 34 = 3526 chiều ──► StandardSca
 
 ## Chạy
 
-**Kaggle**
-
 1. Đã chạy notebook `preprocessing` (output có `manifest.csv`, `images/`, `masks/`).
 2. Tạo notebook mới, **File → Import Notebook** → chọn `svm_full_plus.ipynb`.
-3. **Settings → Internet = On** (cell đầu clone code `src/` từ GitHub, nhánh `main`). CPU là đủ: SVM của
-   scikit-learn không dùng GPU.
+3. Không cần Internet; CPU là đủ (SVM của scikit-learn không dùng GPU). Mọi code nằm trong notebook.
 4. **Add Input** = output của notebook `preprocessing`; kiểm tra `DATA_DIR` ở mục 1.
 5. **Run All**, xong thì **Save Version** để giữ `results.csv`.
-
-**Máy local** (dự phòng khi Kaggle chậm): đặt data ở `outputs/kaggle_preprocessing/banana_preprocessed` (hoặc đặt
-biến môi trường `BANANA_DATA_DIR`), mở notebook từ thư mục `notebooks/svm_full_plus/`. Kết quả ở `outputs/svm_full_plus/`; đặc trưng
-cache ở `outputs/features/` và dùng chung cho cả 4 notebook SVM.
 
 ## Đặc trưng
 
@@ -66,7 +59,7 @@ cân bằng khối khi ghép nhiều khối đặc trưng. Mỗi notebook train 
 
 Số lần chạy: 8 = 2 cách chia × 2 chế độ HOG × 2 chế độ mask. Tên cấu hình: `linear_<gray|rgb>_<mask|nomask>`, vd. `linear_gray_mask`.
 
-## Kết quả lưu ở `/kaggle/working/svm_full_plus/` (local: `outputs/svm_full_plus/`)
+## Kết quả lưu ở `/kaggle/working/svm_full_plus/`
 
 | File | Nội dung |
 |---|---|

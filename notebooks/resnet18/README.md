@@ -11,7 +11,7 @@ từ ảnh, rồi Grad-CAM cho thấy mạng nhìn vào đâu khi quyết địn
 
 1. Đã chạy notebook `preprocessing` (output có `manifest.csv`, `images/`, `masks/`).
 2. Tạo notebook mới, **File → Import Notebook** → chọn `resnet18.ipynb`.
-3. **Settings → Accelerator = GPU (T4 hoặc P100)**, **Internet = On** (clone code và tải trọng số ImageNet).
+3. **Settings → Accelerator = GPU (T4 hoặc P100)**, **Internet = On** (tải trọng số ImageNet).
 4. **Add Input** = output của notebook `preprocessing`. Sửa `DATA_DIR` ở mục 1.
 5. **Run All**. Mặc định 2 cách chia × 3 seed × 10 epoch. Xong thì **Save Version**.
 
@@ -20,12 +20,13 @@ từ ảnh, rồi Grad-CAM cho thấy mạng nhìn vào đâu khi quyết địn
 | Mục | Nội dung |
 |---|---|
 | 1. Tham số | Đường dẫn, số seed, số epoch, batch size, learning rate |
-| 2. Đọc dữ liệu | Đọc `manifest.csv` (`src.preprocess.load_manifest`) |
-| 3. Dataset | `BananaDataset` đọc ảnh theo manifest; tăng cường dữ liệu cho train |
-| 4. Huấn luyện | `make_model`, `train`, `predict`; vòng lặp qua (cách chia, seed); đường học |
-| 5. Kết quả | Bảng từng seed (± std bootstrap) và trung bình ± std giữa các seed |
-| 6. Seed tốt nhất | Chọn theo **val**, ma trận nhầm lẫn, F1 từng lớp |
-| 7. Grad-CAM | Hình vùng nóng trên ảnh test; tỉ lệ Grad-CAM nằm trong mask Otsu |
+| 2. Hàm dùng chung | Đọc ảnh / manifest, độ đo + std bootstrap, ma trận nhầm lẫn (giống các notebook SVM, nên `results.csv` cùng định dạng) |
+| 3. Đọc dữ liệu | Đọc `manifest.csv` (`load_manifest`) |
+| 4. Dataset | `BananaDataset` đọc ảnh theo manifest; tăng cường dữ liệu cho train |
+| 5. Huấn luyện | `make_model`, `train`, `predict`; vòng lặp qua (cách chia, seed); đường học |
+| 6. Kết quả | Bảng từng seed (± std bootstrap) và trung bình ± std giữa các seed |
+| 7. Seed tốt nhất | Chọn theo **val**, ma trận nhầm lẫn, F1 từng lớp |
+| 8. Grad-CAM | Hình vùng nóng trên ảnh test; tỉ lệ Grad-CAM nằm trong mask Otsu |
 
 ### Chi tiết huấn luyện
 
