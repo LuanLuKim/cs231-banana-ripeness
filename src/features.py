@@ -25,12 +25,20 @@ import cv2
 import numpy as np
 import pandas as pd
 from joblib import Parallel, delayed
+from skimage.feature import hog
 from tqdm.auto import tqdm
 
 from .preprocess import read_mask, read_rgb
 
 HSV_CHANNELS = ["H", "S", "V"]
 STAT_NAMES = ["mean", "std", "skewness", "energy", "smoothness", "entropy"]
+
+# HOG: ảnh 128x128, cell 16x16 -> lưới 8x8 cell, block 2x2 cell -> 7x7 block x 4 cell x 9 hướng = 1764 chiều
+HOG_SIZE = 128
+HOG_PARAMS = dict(orientations=9, pixels_per_cell=(16, 16), cells_per_block=(2, 2), block_norm="L2-Hys")
+HOG_STAT_NAMES = [f"ori_{b:02d}" for b in range(9)] + [f"mag_{s}" for s in STAT_NAMES] + ["edge_density"]
+EDGE_THRESHOLD = 32        # độ lớn gradient (thang 0-255) để coi 1 pixel là cạnh
+ERODE_ITERATIONS = 3       # co mask 3 pixel: bỏ viền quả (chỗ nền vừa bị tô trắng tạo cạnh giả)
 
 
 def histogram_stats(p: np.ndarray) -> np.ndarray:
@@ -78,6 +86,50 @@ def hsv_stats(rgb: np.ndarray, mask: np.ndarray | None = None) -> np.ndarray:
         fine = np.bincount(px[:, c], minlength=256).astype(np.float64)
         stats.append(histogram_stats(fine / max(fine.sum(), 1.0)))
     return np.concatenate(stats).astype(np.float32)
+
+
+def prepare_hog(rgb: np.ndarray, mask: np.ndarray | None = None) -> np.ndarray:
+    """Tô trắng nền ngoài mask (nếu mask khác rỗng) rồi resize về HOG_SIZE x HOG_SIZE."""
+    if mask is not None and mask.any():
+        rgb = np.where(mask[..., None], rgb, 255).astype(np.uint8)
+    return cv2.resize(rgb, (HOG_SIZE, HOG_SIZE), interpolation=cv2.INTER_AREA)
+
+
+def hog_features(rgb: np.ndarray, mask: np.ndarray | None = None, color_mode: str = "gray") -> np.ndarray:
+    """Vector HOG 1764 chiều. gray: HOG trên ảnh xám; rgb: mỗi pixel lấy gradient của kênh mạnh nhất."""
+    img = prepare_hog(rgb, mask)
+    if color_mode == "gray":
+        return hog(cv2.cvtColor(img, cv2.COLOR_RGB2GRAY), **HOG_PARAMS).astype(np.float32)
+    if color_mode == "rgb":
+        return hog(img, channel_axis=-1, **HOG_PARAMS).astype(np.float32)
+    raise ValueError(f"color_mode phải là 'gray' hoặc 'rgb', nhận {color_mode!r}")
+
+
+def hog_stats(rgb: np.ndarray, mask: np.ndarray | None = None) -> np.ndarray:
+    """16 thống kê gradient trong mask: [9 bin hướng toàn cục | 6 thống kê độ lớn | mật độ cạnh].
+
+    Khác HOG (phụ thuộc vị trí cell), các thống kê này mô tả kết cấu chung của vỏ: đốm nâu, vết nhăn làm
+    gradient mạnh và nhiều hướng hơn vỏ trơn.
+    """
+    g = cv2.cvtColor(prepare_hog(rgb, mask), cv2.COLOR_RGB2GRAY).astype(np.float32)
+    gx = cv2.Sobel(g, cv2.CV_32F, 1, 0, ksize=1)                       # sai phân [-1, 0, 1] như HOG
+    gy = cv2.Sobel(g, cv2.CV_32F, 0, 1, ksize=1)
+    mag, ang = cv2.cartToPolar(gx, gy, angleInDegrees=True)
+    ang %= 180.0
+
+    region = np.ones(g.shape, bool)
+    if mask is not None and mask.any():
+        small = cv2.resize(mask.astype(np.uint8), (HOG_SIZE, HOG_SIZE), interpolation=cv2.INTER_NEAREST)
+        small = cv2.erode(small, np.ones((3, 3), np.uint8), iterations=ERODE_ITERATIONS).astype(bool)
+        if small.any():
+            region = small
+    m, a = mag[region], ang[region]
+
+    ori = np.histogram(a, bins=9, range=(0, 180), weights=m)[0]
+    ori = ori / ori.sum() if ori.sum() > 0 else np.zeros(9)
+    fine = np.bincount(np.clip(m, 0, 255).astype(np.uint8), minlength=256).astype(np.float64)
+    return np.concatenate([ori, histogram_stats(fine / max(fine.sum(), 1.0)),
+                           [(m > EDGE_THRESHOLD).mean()]]).astype(np.float32)
 
 
 def feature_names(bins: int = 12) -> list[str]:
