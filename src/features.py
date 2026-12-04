@@ -17,6 +17,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 from joblib import Parallel, delayed
+from tqdm.auto import tqdm
 
 from .preprocess import read_mask, read_rgb
 
@@ -80,9 +81,10 @@ def extract_rgb_features(
         mask = read_mask(mask_path) if need_mask else None
         return [rgb_features(rgb, mask if m else None, bins=bins) for m in use_mask]
 
-    rows = Parallel(n_jobs=n_jobs, batch_size=64, prefer="threads")(
+    jobs = Parallel(n_jobs=n_jobs, batch_size=64, prefer="threads", return_as="generator")(
         delayed(_process)(i, m) for i, m in zip(df.image_path, df.mask_path)
     )
+    rows = list(tqdm(jobs, total=len(df), desc="Đặc trưng màu", unit="ảnh"))
     return {m: np.stack([r[j] for r in rows]) for j, m in enumerate(use_mask)}
 
 

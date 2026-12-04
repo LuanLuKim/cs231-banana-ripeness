@@ -34,14 +34,30 @@ def scores(y_true, y_pred) -> dict:
 
 
 def bootstrap_std(y_true, y_pred, n_boot: int = 1000, seed: int = 42) -> dict:
-    """Độ lệch chuẩn của 4 độ đo khi lấy mẫu lại (có hoàn lại) tập đánh giá ``n_boot`` lần."""
+    """Độ lệch chuẩn của 4 độ đo khi lấy mẫu lại (có hoàn lại) tập đánh giá ``n_boot`` lần.
+
+    Cho kết quả giống hệt việc gọi ``scores`` ``n_boot`` lần, nhưng tính bằng numpy cho mọi lần lấy mẫu
+    cùng lúc (ma trận nhầm lẫn của từng lần lấy mẫu -> precision / recall / F1), nhanh hơn ~100 lần.
+    """
     y_true, y_pred = np.asarray(y_true), np.asarray(y_pred)
+    k, n = len(CLASS_NAMES), len(y_true)
     rng = np.random.default_rng(seed)
-    values = []
-    for _ in range(n_boot):
-        idx = rng.integers(0, len(y_true), len(y_true))
-        values.append(scores(y_true[idx], y_pred[idx]))
-    return {f"{m}_std": pd.DataFrame(values)[m].std() for m in METRICS}
+    idx = np.stack([rng.integers(0, n, n) for _ in range(n_boot)])           # n_boot x n
+    cell = y_true[idx] * k + y_pred[idx] + np.arange(n_boot)[:, None] * k * k
+    cm = np.bincount(cell.ravel(), minlength=n_boot * k * k).reshape(n_boot, k, k).astype(float)
+
+    tp, support, predicted = np.diagonal(cm, axis1=1, axis2=2), cm.sum(2), cm.sum(1)
+    present = support > 0                                   # lớp có ảnh thật trong lần lấy mẫu đó
+    precision = np.divide(tp, predicted, out=np.zeros_like(tp), where=predicted > 0)
+    recall = np.divide(tp, support, out=np.zeros_like(tp), where=support > 0)
+    f1 = np.divide(2 * tp, support + predicted, out=np.zeros_like(tp), where=(support + predicted) > 0)
+
+    def macro(v):
+        return (v * present).sum(1) / present.sum(1)
+
+    values = {"accuracy": tp.sum(1) / n, "precision_macro": macro(precision),
+              "recall_macro": macro(recall), "f1_macro": macro(f1)}
+    return {f"{m}_std": float(np.std(values[m], ddof=1)) for m in METRICS}
 
 
 def evaluate(y_true, y_pred, n_boot: int = 1000, seed: int = 42) -> dict:
