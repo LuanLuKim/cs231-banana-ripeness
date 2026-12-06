@@ -81,11 +81,12 @@ mục *Tham số*, Run All. Chỉ `resnet18` cần **Internet = On** (tải tr�
 | `svm_hog` | HOG (ảnh xám) | 1764 | Chỉ hình dạng / kết cấu thì được bao nhiêu? |
 | `svm_hog_color` | HOG + histogram 3D HSV | 3492 | Ghép màu và hình dạng có tốt hơn từng loại? |
 
-- **Bộ phân loại:** SVM tuyến tính, tức soft-margin SVM tìm siêu phẳng w·x + b với margin lớn nhất (hinge loss).
+- **Bộ phân loại:** SVM tuyến tính, tức soft-margin SVM tìm siêu phẳng w·x + b với margin lớn nhất (squared hinge loss,
+  mặc định của scikit-learn).
   Dùng `LinearSVC` (liblinear) thay vì `SVC(kernel="linear")` (libsvm): cùng mô hình, nhưng liblinear làm việc
   trực tiếp với w, không cần ma trận kernel giữa từng cặp ảnh, nên nhanh hơn nhiều. 4 lớp → one-vs-rest.
 - **Pipeline:** `StandardScaler` → `BlockWeights` (chỉ ở `svm_hog_color`) →
-  `LinearSVC(loss="hinge", class_weight="balanced")`. `BlockWeights` nhân cột của khối b với `sqrt(D / (k · d_b))` (D = tổng số chiều, k = số khối, d_b = số chiều khối b)
+  `LinearSVC(class_weight="balanced")` (loss, dual theo mặc định của scikit-learn). `BlockWeights` nhân cột của khối b với `sqrt(D / (k · d_b))` (D = tổng số chiều, k = số khối, d_b = số chiều khối b)
   để mỗi khối đóng góp ngang nhau, khối ít chiều không bị khối nhiều chiều lấn át.
 - **Chọn tham số:** `GridSearchCV` chọn `C ∈ {0.0001, 0.001, 0.01, 0.1, 1}` (không có C ≥ 10: hội tụ chậm).
   `best_at_edge = True` khi C tốt nhất nằm ở mép lưới; `converged = False` khi chạm `MAX_ITER`.
@@ -148,7 +149,7 @@ Các phương pháp lấy từ những nguồn sau:
 | Đưa ảnh về 224×224 | Pad vuông bằng lặp pixel biên + resize INTER_AREA | [10] | `notebooks/preprocessing.ipynb` |
 | Tách nền | Ngưỡng Otsu trên kênh S của HSV (`cv2.threshold` + `THRESH_OTSU`), mở/đóng hình thái học, giữ thành phần liên thông lớn, lấp lỗ (`scipy.ndimage.binary_fill_holes`). Cơ sở toán học: `notebooks/README.md` mục 3.2, bước 6 | [1], [2], [4], [10], [15], [16], [17] | `notebooks/preprocessing.ipynb` |
 | Đặc trưng màu | Đổi sang HSV; histogram 3D H × S × V (12³ ô) | [2] | `notebooks/svm_color/`, `svm_hog_color/` |
-| Phân loại | SVM tuyến tính (`LinearSVC` / liblinear, hinge loss, one-vs-rest), ghép khối có cân bằng; chọn C bằng GridSearchCV theo fold nhóm, scoring macro-F1. So sánh `LinearSVC` với `SVC(kernel="linear")`, OvR với OvO: `notebooks/README.md` mục 4.4 | [5], [9], [18], [19], [20], [21] | 3 notebook `svm_*` |
+| Phân loại | SVM tuyến tính (`LinearSVC` / liblinear, squared hinge loss mặc định, one-vs-rest), ghép khối có cân bằng; chọn C bằng GridSearchCV theo fold nhóm, scoring macro-F1. So sánh `LinearSVC` với `SVC(kernel="linear")`, OvR với OvO: `notebooks/README.md` mục 4.4 | [5], [9], [18], [19], [20], [21] | 3 notebook `svm_*` |
 | Đặc trưng HOG | Histogram of Oriented Gradients (`skimage.feature.hog`) trên ảnh xám | [6], [11] | `notebooks/svm_hog/`, `svm_hog_color/` |
 | CNN | ResNet18 tiền huấn luyện ImageNet, fine-tune | [7], [13], [12] | `notebooks/resnet18/` |
 | Giải thích | Grad-CAM | [8] | `notebooks/resnet18/` |

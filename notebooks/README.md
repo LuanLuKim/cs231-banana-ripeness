@@ -430,7 +430,7 @@ HOG (Dalal & Triggs, 2005) mô tả ảnh bằng **hướng của các cạnh** 
 ### 4.4. Huấn luyện
 
 ```
-X (đặc trưng) ──► StandardScaler ──► [BlockWeights] ──► LinearSVC(hinge, class_weight="balanced")
+X (đặc trưng) ──► StandardScaler ──► [BlockWeights] ──► LinearSVC(class_weight="balanced")
                                       chỉ khi ghép ≥ 2 khối
 ```
 
@@ -449,7 +449,7 @@ nhiều hơn. `BlockWeights` nhân cột của khối b với `sqrt(D / (k · d_
 - Notebook chỉ có 1 khối thì không cần bước này (trọng số = 1).
 
 **`LinearSVC` (SVM tuyến tính):** tìm siêu phẳng w·x + b tách các lớp với **margin lớn nhất**, cho phép một số điểm nằm
-sai phía (soft-margin, hinge loss). 4 lớp → 4 siêu phẳng one-vs-rest (mỗi lớp với phần còn lại).
+sai phía (soft-margin, squared hinge loss = mặc định của scikit-learn). 4 lớp → 4 siêu phẳng one-vs-rest (mỗi lớp với phần còn lại).
 
 - **Vì sao tuyến tính, không dùng kernel RBF:** với vài nghìn chiều và vài nghìn ảnh, dữ liệu thường đã gần tách được
   bằng siêu phẳng. Mô hình tuyến tính nhanh, ít tham số cần chọn, ít overfit, và dễ giải thích.
@@ -470,12 +470,12 @@ Cả hai lớp dưới đây đều là SVM tuyến tính: cùng tìm siêu ph�
 | Thời gian | Tăng khoảng n² – n³ theo số ảnh n | Tăng gần tuyến tính theo n × số chiều |
 | Nhiều lớp (4 lớp) | One-vs-one: 6 bộ phân loại | One-vs-rest: 4 bộ phân loại |
 | Hệ số `b` | Không bị phạt | Bị phạt cùng `w` (coi `b` như thêm 1 chiều đặc trưng, `intercept_scaling`) |
-| Loss mặc định | hinge | squared hinge → notebook đặt `loss="hinge"` để đúng SVM chuẩn |
+| Loss mặc định | hinge | squared hinge (notebook giữ mặc định) |
 | Lưu support vector | Có (`support_vectors_`) | Không |
 
 Mỗi notebook SVM train khoảng 100 lần (5 giá trị `C` × 5 fold × 4 lần chạy, cộng lần train lại trên cả train), mỗi lần
 vài nghìn ảnh × 1728–3492 chiều, nên `LinearSVC` nhanh hơn nhiều lần. Kết quả hai cách rất gần nhau; chênh lệch nhỏ chỉ
-đến từ one-vs-one / one-vs-rest và việc phạt `b`. Trong báo cáo ghi: *SVM tuyến tính (soft-margin, hinge loss), cài đặt
+đến từ one-vs-one / one-vs-rest và việc phạt `b`. Trong báo cáo ghi: *SVM tuyến tính (soft-margin, squared hinge loss), cài đặt
 bằng `LinearSVC` (liblinear)*.
 
 **One-vs-rest và one-vs-one**
@@ -511,6 +511,8 @@ Giữ mặc định:
 | `multi_class` | `"ovr"` | One-vs-rest, 4 siêu phẳng |
 | `fit_intercept`, `intercept_scaling` | `True`, 1 | Có hệ số b |
 | `tol` | 1e-4 | Ngưỡng dừng của bộ giải |
+| `loss` | `"squared_hinge"` | max(0, 1 − y·f(x))², L2-SVM |
+| `dual` | `"auto"` | Số ảnh train < số chiều → giải dạng đối ngẫu, ngược lại dạng gốc (primal); chỉ đổi tốc độ, không đổi mô hình |
 | GridSearchCV `refit` | `True` | Sau khi chọn C, fit lại trên toàn bộ train |
 
 Chỉnh khác mặc định:
@@ -519,11 +521,9 @@ Chỉnh khác mặc định:
 |---|---|---|---|
 | `C` | 1.0 | **Dò** trong {0.0001, 0.001, 0.01, 0.1, 1} | **Lớn nhất**: quyết định độ rộng margin và mức overfit |
 | `class_weight` | `None` | `"balanced"` | Lớn: không có thì lớp ít ảnh bị bỏ qua |
-| `loss` | `"squared_hinge"` | `"hinge"` | Vừa: đúng SVM chuẩn (Cortes & Vapnik, 1995) |
 | GridSearchCV `scoring` | accuracy | `"f1_macro"` | Vừa: quyết định C nào được chọn |
 | GridSearchCV `cv` | 5 fold thường | 5 fold **theo nhóm** (`PredefinedSplit`) | Vừa: ảnh gần trùng không vừa ở fold train vừa ở fold chấm |
 | `max_iter` | 1000 | 10 000 | Chỉ để bộ giải kịp hội tụ, không đổi mô hình |
-| `dual` | `"auto"` | `True` | Bắt buộc khi dùng hinge loss, không đổi mô hình |
 | `random_state`, `n_jobs` | `None` | 42, -1 | Chạy lại ra cùng kết quả; nhanh hơn |
 
 `svm_hog_color` có thêm bước **`BlockWeights`** (nhóm tự viết, scikit-learn không có) để 2 khối đặc trưng đóng góp
@@ -531,13 +531,13 @@ ngang nhau.
 
 **Đoạn mô tả dùng cho báo cáo:**
 
-> SVM tuyến tính (soft-margin, hinge loss, chuẩn L2, one-vs-rest), cài đặt bằng `LinearSVC` của scikit-learn.
+> SVM tuyến tính (soft-margin, squared hinge loss, chuẩn L2, one-vs-rest), cài đặt bằng `LinearSVC` của scikit-learn.
 > Tham số `C` được chọn bằng tìm kiếm lưới với 5-fold cross-validation theo nhóm trên tập train, tiêu chí macro-F1.
 > Dùng trọng số lớp cân bằng (`class_weight="balanced"`). Đặc trưng được chuẩn hoá bằng `StandardScaler`.
 > Các tham số còn lại giữ mặc định của thư viện.
 
-Không nên viết chung chung là "dùng mặc định": `C`, `class_weight` và `loss` là 3 lựa chọn chính của mô hình và cả 3
-đều khác mặc định.
+Không nên viết chung chung là "dùng mặc định": `C` và `class_weight` là 2 lựa chọn chính của mô hình và cả 2 đều khác
+mặc định. `loss` và `dual` giữ mặc định của scikit-learn.
 
 **Chọn `C` bằng `GridSearchCV`:**
 
@@ -555,8 +555,9 @@ Không nên viết chung chung là "dùng mặc định": `C`, `class_weight` v�
 - Tên cấu hình (cả 3 notebook SVM): `linear_<mask|nomask>` (vd. `linear_mask`).
 
 **Dòng log mỗi lần chạy**, vd.
-`mixed linear_mask CV 0.812 | val 0.805 | test 0.798 | C = 0.01 | iter 63 | 12s`:
-macro-F1 CV trên train, trên val và trên test; C được chọn; số vòng lặp; thời gian. CV cao hơn hẳn val / test là dấu hiệu
+`mixed linear_mask CV 0.812 | val 0.805 | test 0.798 | C = 0.01 | iter 63 | fit 12s (refit 0.4s) | đoán 0.15 ms/ảnh`:
+macro-F1 CV trên train, trên val và trên test; C được chọn; số vòng lặp; thời gian GridSearchCV (và riêng refit);
+thời gian dự đoán 1 ảnh. CV cao hơn hẳn val / test là dấu hiệu
 overfit hoặc val / test khác phân bố.
 
 ### 4.5. Kết quả
@@ -570,7 +571,22 @@ overfit hoặc val / test khác phân bố.
 | `cv_f1`, `cv_f1_std` | macro-F1 trung bình và độ lệch giữa 5 fold |
 | `n_iter`, `converged` | Số vòng lặp; có hội tụ trước `MAX_ITER` không |
 | `best_at_edge` | C tốt nhất nằm ở mép lưới (nên mở rộng lưới) |
-| `fit_seconds` | Thời gian chọn C + huấn luyện |
+| `solver` | Cách giải `dual="auto"` chọn cho lần refit: `primal` hoặc `dual` |
+| `fit_seconds` | Thời gian chọn C + huấn luyện (GridSearchCV số C × 5 fold, cộng refit) |
+| `refit_seconds` | Riêng lần huấn luyện lại trên toàn bộ train với C tốt nhất |
+| `extract_ms_per_image` | Đọc + resize + trích đặc trưng 1 ảnh trên 1 lõi (ms) |
+| `predict_ms_per_image` | Dự đoán cả loạt mọi ảnh, chia đều cho mỗi ảnh (ms) |
+| `predict_single_ms` | Dự đoán từng ảnh một (batch = 1, như web demo), trung bình `N_LATENCY` ảnh (ms) |
+
+**Đo thời gian để tìm chỗ nghẽn** (mọi phép đo dùng `time.perf_counter()`):
+
+- Bước trích đặc trưng in bảng `ms_per_image`, `ms_p95`, `percent` cho từng công đoạn: `read` (đọc file + giải mã),
+  `resize`, rồi từng khối đặc trưng × chế độ mask. Thời gian đo bên trong worker, nên không gồm thời gian chờ, chia việc
+  hay thanh tiến trình. Dòng cuối so thời gian thực với tổng thời gian xử lý thuần: "song song hiệu quả" thấp hơn nhiều
+  số lõi nghĩa là nghẽn ở đọc đĩa hoặc chi phí chia việc, không phải ở tính toán.
+- Sau vòng huấn luyện, bảng (C × lần chạy) cho thời gian 1 lần fit (giây / fold) của từng C, lưu `cv_times.csv`.
+  Khi bộ giải là dạng đối ngẫu (cột `solver` = `dual`), C lớn cần nhiều vòng lặp hơn hẳn nên thường chiếm phần lớn
+  thời gian GridSearchCV.
 
 Các bảng trong notebook:
 
@@ -797,8 +813,8 @@ Pad vuông bằng lặp pixel biên trước khi resize nên quả không bị m
 | `SCHEMES` | `mixed`, `external` | — | Chuẩn | Test cùng miền và kiểm định ngoài (2.4) |
 | Chuẩn hoá đặc trưng | `StandardScaler()` | mặc định | Chuẩn | SVM nhạy với thang đo; đưa mỗi chiều về mean 0, std 1 |
 | Bộ phân loại | `LinearSVC` (liblinear) | — | Chuẩn | SVM tuyến tính, nhanh hơn `SVC(kernel="linear")` nhiều lần (4.4) |
-| `loss` | `hinge` | `squared_hinge` | Chuẩn | Hinge loss là SVM soft-margin chuẩn (Cortes & Vapnik, 1995) |
-| `dual` | `True` | `"auto"` | Chuẩn | liblinear bắt buộc giải dạng đối ngẫu khi dùng hinge loss |
+| `loss` | `squared_hinge` | `squared_hinge` | Chuẩn | Theo mặc định của scikit-learn |
+| `dual` | `"auto"` | `"auto"` | Chuẩn | Theo mặc định của scikit-learn: tự chọn primal / dual theo số ảnh và số chiều |
 | `C` | Dò trong `PARAM_GRID` = {0.0001, 0.001, 0.01, 0.1, 1} | 1.0 | Dò | Không biết trước; lưới log 10. Không có C ≥ 10 vì hội tụ rất chậm và thường không tốt hơn |
 | `class_weight` | `"balanced"` | `None` | Chuẩn | Các lớp không đều; lớp ít ảnh bị phạt nặng hơn khi sai |
 | `multi_class` | `"ovr"` | `"ovr"` | Chuẩn | Mặc định; 4 lớp → 4 siêu phẳng (4.4) |
