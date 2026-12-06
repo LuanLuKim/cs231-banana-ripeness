@@ -150,7 +150,7 @@ Các phương pháp lấy từ những nguồn sau:
 | Đưa ảnh về 224×224 | Pad vuông bằng lặp pixel biên + resize INTER_AREA | [10] | `notebooks/preprocessing.ipynb` |
 | Tách nền | Ngưỡng Otsu trên kênh S của HSV (`cv2.threshold` + `THRESH_OTSU`), mở/đóng hình thái học, giữ thành phần liên thông lớn, lấp lỗ (`scipy.ndimage.binary_fill_holes`). Cơ sở toán học: `notebooks/README.md` mục 3.2, bước 6 | [1], [2], [4], [10], [15], [16], [17] | `notebooks/preprocessing.ipynb` |
 | Đặc trưng màu | Đổi sang HSV; histogram 3D H × S × V (12³ ô) + mô-men thống kê của histogram từng kênh (mean, std, skewness, energy, smoothness, entropy) | [4], [2] | `notebooks/svm_color/`, `svm_hog_color/`, `svm_full_plus/` |
-| Phân loại | SVM tuyến tính (`LinearSVC`, hinge loss), ghép khối có cân bằng; chọn C bằng GridSearchCV theo fold nhóm, scoring macro-F1 | [5], [9] | 4 notebook `svm_*` |
+| Phân loại | SVM tuyến tính (`LinearSVC` / liblinear, hinge loss, one-vs-rest), ghép khối có cân bằng; chọn C bằng GridSearchCV theo fold nhóm, scoring macro-F1. So sánh `LinearSVC` với `SVC(kernel="linear")`, OvR với OvO: `notebooks/README.md` mục 4.5 | [5], [9], [18], [19], [20], [21] | 4 notebook `svm_*` |
 | Đặc trưng HOG | Histogram of Oriented Gradients (`skimage.feature.hog`) + thống kê gradient (hướng, độ lớn, mật độ cạnh) | [6], [11], [4] | `notebooks/svm_hog/`, `svm_hog_color/`, `svm_full_plus/` |
 | CNN | ResNet18 tiền huấn luyện ImageNet, fine-tune | [7], [13], [12] | `notebooks/resnet18/` |
 | Giải thích | Grad-CAM | [8] | `notebooks/resnet18/` |
@@ -173,3 +173,7 @@ Các phương pháp lấy từ những nguồn sau:
 15. Sezgin, M., & Sankur, B. (2004). Survey over image thresholding techniques and quantitative performance evaluation. *Journal of Electronic Imaging*, 13(1), 146–165. doi:10.1117/1.1631315 (khảo sát và so sánh các phương pháp ngưỡng, gồm Otsu; ưu / nhược điểm)
 16. Serra, J. (1982). *Image Analysis and Mathematical Morphology*. Academic Press. (phép mở / đóng hình thái học)
 17. Virtanen, P., et al. (2020). SciPy 1.0: Fundamental algorithms for scientific computing in Python. *Nature Methods*, 17, 261–272. doi:10.1038/s41592-019-0686-2 (`scipy.ndimage.binary_fill_holes`)
+18. Fan, R.-E., Chang, K.-W., Hsieh, C.-J., Wang, X.-R., & Lin, C.-J. (2008). LIBLINEAR: A library for large linear classification. *Journal of Machine Learning Research*, 9, 1871–1874. (`LinearSVC`)
+19. Chang, C.-C., & Lin, C.-J. (2011). LIBSVM: A library for support vector machines. *ACM Transactions on Intelligent Systems and Technology*, 2(3), 27. doi:10.1145/1961189.1961199 (`SVC`)
+20. Hsieh, C.-J., Chang, K.-W., Lin, C.-J., Keerthi, S. S., & Sundararajan, S. (2008). A dual coordinate descent method for large-scale linear SVM. *ICML 2008*, 408–415. (thuật toán giải của liblinear)
+21. Hsu, C.-W., & Lin, C.-J. (2002). A comparison of methods for multiclass support vector machines. *IEEE Transactions on Neural Networks*, 13(2), 415–425. doi:10.1109/72.991427 (one-vs-rest, one-vs-one)

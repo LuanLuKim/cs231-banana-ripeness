@@ -417,8 +417,48 @@ sai phía (soft-margin, hinge loss). 4 lớp → 4 siêu phẳng one-vs-rest (m�
 - **Vì sao tuyến tính, không dùng kernel RBF:** với vài nghìn chiều và vài nghìn ảnh, dữ liệu thường đã gần tách được
   bằng siêu phẳng. Mô hình tuyến tính nhanh, ít tham số cần chọn, ít overfit, và dễ giải thích.
 - **Vì sao `LinearSVC` thay vì `SVC(kernel="linear")`:** cùng một mô hình, nhưng liblinear làm việc trực tiếp với w,
-  không cần ma trận kernel giữa mọi cặp ảnh, nên nhanh hơn rất nhiều.
+  không cần ma trận kernel giữa mọi cặp ảnh, nên nhanh hơn rất nhiều (chi tiết ngay dưới).
 - `class_weight="balanced"`: lớp ít ảnh bị phạt nặng hơn khi đoán sai, để mô hình không bỏ qua lớp nhỏ.
+
+**`LinearSVC` và `SVC(kernel="linear")` khác gì nhau**
+
+"SVM tuyến tính" là **mô hình**; "SVC" (Support Vector Classifier) chỉ là tên lớp phân loại SVM trong scikit-learn.
+Cả hai lớp dưới đây đều là SVM tuyến tính: cùng tìm siêu phẳng `w·x + b` có margin lớn nhất, soft-margin, tham số `C`
+(Cortes & Vapnik, 1995). Khác nhau ở **cách giải** và vài chi tiết:
+
+| | `SVC(kernel="linear")` | `LinearSVC` (đang dùng) |
+|---|---|---|
+| Thư viện | libsvm (Chang & Lin, 2011) | liblinear (Fan et al., 2008) |
+| Cách giải | Bài toán đối ngẫu trên **ma trận kernel n × n** (tích vô hướng mọi cặp ảnh), thuật toán SMO | Làm việc **trực tiếp với w**, dual coordinate descent (Hsieh et al., 2008), không cần ma trận kernel |
+| Thời gian | Tăng khoảng n² – n³ theo số ảnh n | Tăng gần tuyến tính theo n × số chiều |
+| Nhiều lớp (4 lớp) | One-vs-one: 6 bộ phân loại | One-vs-rest: 4 bộ phân loại |
+| Hệ số `b` | Không bị phạt | Bị phạt cùng `w` (coi `b` như thêm 1 chiều đặc trưng, `intercept_scaling`) |
+| Loss mặc định | hinge | squared hinge → notebook đặt `loss="hinge"` để đúng SVM chuẩn |
+| Lưu support vector | Có (`support_vectors_`) | Không |
+
+Mỗi notebook SVM train khoảng 100 lần (5 giá trị `C` × 5 fold × 4 lần chạy, cộng lần train lại trên cả train), mỗi lần
+vài nghìn ảnh × 1764–3526 chiều, nên `LinearSVC` nhanh hơn nhiều lần. Kết quả hai cách rất gần nhau; chênh lệch nhỏ chỉ
+đến từ one-vs-one / one-vs-rest và việc phạt `b`. Trong báo cáo ghi: *SVM tuyến tính (soft-margin, hinge loss), cài đặt
+bằng `LinearSVC` (liblinear)*.
+
+**One-vs-rest và one-vs-one**
+
+SVM gốc chỉ tách **2 lớp** (1 siêu phẳng). Với K = 4 lớp, phải ghép nhiều SVM 2 lớp:
+
+| | One-vs-rest (OvR, `LinearSVC`) | One-vs-one (OvO, `SVC`) |
+|---|---|---|
+| Số bộ phân loại | K = **4**: Unripe vs (3 lớp còn lại), Half_Ripe vs (còn lại), ... | K(K−1)/2 = **6**: Unripe vs Half_Ripe, Unripe vs Ripe, ..., Ripe vs Overripe |
+| Dữ liệu mỗi bộ | **Toàn bộ** ảnh train (1 lớp là dương, 3 lớp kia là âm) | Chỉ ảnh của **2 lớp** đó |
+| Dự đoán | Tính 4 điểm `w_k·x + b_k`, chọn lớp có **điểm cao nhất** | 6 bộ **bỏ phiếu**, lớp nhiều phiếu nhất thắng |
+| Ưu điểm | Ít mô hình, đơn giản, đọc trọng số `w_k` của từng lớp dễ | Mỗi bài toán nhỏ và cân bằng hơn; có bộ riêng cho cặp khó (Half_Ripe vs Ripe) |
+| Nhược điểm | Mỗi bài toán lệch (1 lớp vs 3 lớp, `class_weight="balanced"` bù một phần); điểm của 4 bộ train riêng nên không hoàn toàn so được với nhau | Nhiều mô hình hơn (tăng theo K²); có thể hoà phiếu |
+
+Với SVM có kernel, OvO thường nhanh hơn tổng thể vì thời gian giải tăng nhanh hơn tuyến tính theo n, và mỗi bộ OvO chỉ
+dùng 1 phần dữ liệu. Với SVM tuyến tính (liblinear), OvR đủ nhanh và là mặc định. Ở bài này K = 4 nên hai cách cho kết
+quả gần nhau. (Lưu ý: `SVC(decision_function_shape="ovr")` chỉ đổi **dạng đầu ra** cho giống OvR, bên trong vẫn train OvO.)
+
+Trích dẫn: Cortes & Vapnik (1995) [5]; Fan et al. (2008) [18]; Chang & Lin (2011) [19]; Hsieh et al. (2008) [20];
+so sánh các cách ghép nhiều lớp: Hsu & Lin (2002) [21]. Danh sách đầy đủ ở `README.md` gốc.
 
 **Chọn `C` bằng `GridSearchCV`:**
 
