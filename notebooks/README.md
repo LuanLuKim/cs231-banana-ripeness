@@ -243,6 +243,27 @@ và vài nhóm lớn để xem bằng mắt.
   preprocessing đầu) gần như không xoá nhầm nhưng chỉ bắt 51,6 % bản sao ở ≤ 6 bit.
 - **Hạn chế:** cả 6 hash đều phụ thuộc vị trí, nên ảnh bị **cắt viền** chỉ bắt được khoảng 67–71 %. Ảnh tăng cường
   (lật, xoay, cắt) đã bị loại ở bước 1 nên ảnh hưởng không lớn.
+- **Kiểm tra trên dữ liệu thật** (preprocessing v2, bảng `threshold_sweep.csv`, 6 274 ảnh):
+  - Ở `DUP_THR` = 10 bit: 198 cặp gần trùng, **0 cặp** là 2 quả BananaID khác nhau (không xoá nhầm). Quy tắc cũ
+    dHash 256 bit ≤ 6 bit chỉ tìm được 42 cặp (đếm ở `eda.ipynb` mục 10, có tính cả cặp trùng MD5, nên chỉ so được
+    mức độ): pHash bắt nhiều bản sao hơn hẳn mà không xoá nhầm.
+  - Ở `GROUP_THR` = 24 bit: 265 cặp, 7 cặp BananaID khác quả; chấp nhận được vì gom nhóm chỉ bắt 2 ảnh nằm cùng tập,
+    không xoá. pHash bắt đầu nối nhầm từ khoảng 32–40 bit (khác quả 19 → 56, khác nhãn lên 13,4 %), nên 2 ngưỡng nằm
+    dưới điểm đó, khớp với `eda.ipynb` (ảnh khác nhau bắt đầu từ khoảng 15 % số bit).
+  - Không có cặp trùng nào giữa 2 dataset khác nhau, ở mọi ngưỡng đến 40 bit.
+  - Tỉ lệ cặp khác nhãn đứng yên khoảng 8–10 % từ 4 đến 32 bit (kể cả ảnh gần như y hệt), nên đó là **nhãn gốc không
+    nhất quán**, không phải lỗi hash: 17 cặp gần giống khác nhãn (`cross_label_pairs.csv`) đều thuộc dataset GitHub,
+    Half_Ripe với Ripe (Class B với Class C), cách nhau 2–10 bit. Các ảnh này được giữ lại và luôn chung 1 tập.
+
+**Kết luận dùng cho báo cáo:**
+
+> Trên ảnh chuối của 3 dataset, pHash 256 bit tách bản sao với ảnh khác tốt hơn dHash 256 bit (FPR 0,24 % so với
+> 4,79 % ở cùng mức bắt 95 % bản sao; AUC 0,999 so với 0,994), với chi phí tính toán tương đương (khoảng 0,2 ms / ảnh).
+> Vì vậy nhóm dùng pHash 256 bit để lọc trùng: ≤ 10 bit để loại trùng, ≤ 24 bit để gom nhóm chống rò rỉ.
+
+Giới hạn của kết luận: "tốt hơn" là cho bài toán này (ảnh 1 quả chuối trên nền trơn, các kiểu nhân bản đã mô phỏng:
+thu nhỏ, nén, chỉnh sáng / tương phản, mờ), không phải kết luận chung cho mọi loại ảnh; cả 2 hash đều yếu như nhau với
+ảnh bị cắt viền; mẫu ảnh khác chỉ có 20 000 cặp nên không đo được tỉ lệ nhầm nhỏ hơn khoảng 0,005 %.
 
 **Bước 3: Loại trùng** (`remove_duplicates`), theo thứ tự:
 - a. Cùng MD5 nhưng **khác nhãn** → bỏ **tất cả**: cùng 1 ảnh mà mang 2 nhãn thì không biết nhãn nào đúng.
