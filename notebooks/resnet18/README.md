@@ -34,7 +34,7 @@ từ ảnh, rồi Grad-CAM cho thấy mạng nhìn vào đâu khi quyết địn
   rồi huấn luyện tiếp **toàn bộ** mạng (fine-tune) với learning rate nhỏ `1e-4`.
 - **Tăng cường dữ liệu (chỉ train):** lật ngang, lật dọc, cắt ngẫu nhiên 80–100% diện tích. **Không đổi màu** (ColorJitter),
   vì màu vỏ là thông tin chính để phân biệt độ chín.
-- **Ảnh vào, 2 chế độ** (`USE_MASK = [True, False]`, giống 4 notebook SVM):
+- **Ảnh vào, 2 chế độ** (`USE_MASK = [True, False]`, giống 3 notebook SVM):
   - **không mask**: ảnh đầy đủ;
   - **có mask**: tô đen pixel ngoài mask Otsu (`apply_mask`) **trước** khi tăng cường. Ảnh có mask thất bại giữ nguyên.
 

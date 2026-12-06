@@ -5,12 +5,11 @@
 | Mô hình | Đặc trưng + bộ phân loại | Notebook (kèm README) |
 |---|---|---|
 | `svm_color` | Histogram 3D màu HSV (12³ ô = 1728 chiều) + SVM tuyến tính | [`notebooks/svm_color/`](notebooks/svm_color/) |
-| `svm_hog` | HOG (ảnh xám hoặc màu, 1764 chiều) + SVM tuyến tính | [`notebooks/svm_hog/`](notebooks/svm_hog/) |
+| `svm_hog` | HOG trên ảnh xám (1764 chiều) + SVM tuyến tính | [`notebooks/svm_hog/`](notebooks/svm_hog/) |
 | `svm_hog_color` | HOG + histogram 3D HSV (3492 chiều) + SVM tuyến tính | [`notebooks/svm_hog_color/`](notebooks/svm_hog_color/) |
-| `svm_full_plus` | HOG + histogram 3D HSV + 34 thống kê màu / gradient (3526 chiều) + SVM tuyến tính | [`notebooks/svm_full_plus/`](notebooks/svm_full_plus/) |
 | `resnet18` | ResNet18 tiền huấn luyện ImageNet, fine-tune + Grad-CAM | [`notebooks/resnet18/`](notebooks/resnet18/) |
 
-Cả 5 mô hình dùng **chung** dữ liệu đã tiền xử lý, chung cách chia, chung cách đánh giá, và lưu `results.csv`
+Cả 4 mô hình dùng **chung** dữ liệu đã tiền xử lý, chung cách chia, chung cách đánh giá, và lưu `results.csv`
 cùng định dạng, nên gộp được thành một bảng so sánh.
 
 ## Nguồn dữ liệu
@@ -30,7 +29,7 @@ doi:10.5220/0011654600003417.
 
 Lưu ý khi báo cáo:
 - Ánh xạ nhãn giữa 3 dataset là **xấp xỉ**, nhất là Class A–D của dataset thứ 3 (`LABEL_MAP` trong notebook `preprocessing`).
-- "Chia theo nhóm" = nhóm ảnh gần trùng (dHash) **cộng** 4 góc chụp của cùng 1 quả với BananaID (ID quả lấy từ tên
+- "Chia theo nhóm" = nhóm ảnh gần trùng (pHash) **cộng** 4 góc chụp của cùng 1 quả với BananaID (ID quả lấy từ tên
   file `<Giống>_<Nhãn>_<Góc>_<ID>`, 490 quả × 4 góc; cột `fruit_id` trong manifest). BananaImageBD và
   BananaRipeness_GitHub không có ID quả nên chỉ tách được ảnh gần trùng, không đảm bảo tách theo quả.
 
@@ -47,10 +46,9 @@ notebooks/
   svm_color/             svm_color.ipynb + README.md       histogram màu HSV + SVM
   svm_hog/               svm_hog.ipynb + README.md         HOG + SVM
   svm_hog_color/         svm_hog_color.ipynb + README.md   HOG + màu + SVM
-  svm_full_plus/         svm_full_plus.ipynb + README.md   HOG + màu + thống kê + SVM
   resnet18/              resnet18.ipynb + README.md    ResNet18 fine-tune + Grad-CAM
-  compare.ipynb          gộp results.csv của 5 mô hình → bảng cho slide
-  eda.ipynb              khám phá dữ liệu ban đầu
+  compare.ipynb          gộp results.csv của 4 mô hình → bảng cho slide
+  eda.ipynb              khám phá dữ liệu ban đầu + so sánh 6 hàm hash để chọn hash lọc trùng (mục 10)
 ```
 
 **Mọi code nằm trong notebook**, không có file `.py` riêng: mỗi notebook tự chứa hàm nó cần. Phần đọc ảnh và đánh
@@ -66,35 +64,34 @@ mục *Tham số*, Run All. Chỉ `resnet18` cần **Internet = On** (tải tr�
 
 1. **`preprocessing.ipynb`** (1 lần cho cả nhóm): Add Input 3 dataset ở bảng trên, điền `DATASET_DIRS`, Run All.
    Save Version → tab Output → **New Dataset** (vd. `banana-preprocessed`).
-   **Sau khi đổi sang chia theo quả (BananaID), cần chạy lại preprocessing rồi chạy lại cả 5 mô hình.**
-2. **Notebook mô hình** (`svm_color`, `svm_hog`, `svm_hog_color`, `svm_full_plus`, `resnet18`): Add Input = dataset ở bước 1,
+   **Sau khi đổi sang chia theo quả (BananaID), cần chạy lại preprocessing rồi chạy lại cả 4 mô hình.**
+2. **Notebook mô hình** (`svm_color`, `svm_hog`, `svm_hog_color`, `resnet18`): Add Input = dataset ở bước 1,
    điền `DATA_DIR` = thư mục chứa `manifest.csv`, Run All, Save Version. Mỗi notebook lưu `results.csv`.
    ResNet18 cần GPU. Chi tiết trong README của từng notebook.
 3. **`compare.ipynb`**: Add Input = output của các notebook mô hình, điền `RESULT_FILES`, Run All.
 
 ## Nhánh SVM
 
-4 notebook SVM có cùng bố cục và cùng cách huấn luyện, chỉ khác nhau ở các khối đặc trưng được ghép
+3 notebook SVM có cùng bố cục và cùng cách huấn luyện, chỉ khác nhau ở các khối đặc trưng được ghép
 (mỗi notebook chỉ chứa code của các khối nó dùng):
 
 | Mô hình | Khối đặc trưng | Số chiều | Trả lời câu hỏi |
 |---|---|---|---|
 | `svm_color` | histogram 3D HSV | 1728 | Chỉ màu thì được bao nhiêu? |
-| `svm_hog` | HOG (gray hoặc rgb) | 1764 | Chỉ hình dạng / kết cấu thì được bao nhiêu? |
+| `svm_hog` | HOG (ảnh xám) | 1764 | Chỉ hình dạng / kết cấu thì được bao nhiêu? |
 | `svm_hog_color` | HOG + histogram 3D HSV | 3492 | Ghép màu và hình dạng có tốt hơn từng loại? |
-| `svm_full_plus` | HOG + histogram 3D HSV + plus (18 thống kê HSV + 16 thống kê HOG) | 3526 | Thống kê đóng góp thêm bao nhiêu? |
 
 - **Bộ phân loại:** SVM tuyến tính, tức soft-margin SVM tìm siêu phẳng w·x + b với margin lớn nhất (hinge loss).
   Dùng `LinearSVC` (liblinear) thay vì `SVC(kernel="linear")` (libsvm): cùng mô hình, nhưng liblinear làm việc
   trực tiếp với w, không cần ma trận kernel giữa từng cặp ảnh, nên nhanh hơn nhiều. 4 lớp → one-vs-rest.
-- **Pipeline:** `StandardScaler` → `BlockWeights` (chỉ ở `svm_hog_color`, `svm_full_plus`) →
+- **Pipeline:** `StandardScaler` → `BlockWeights` (chỉ ở `svm_hog_color`) →
   `LinearSVC(loss="hinge", class_weight="balanced")`. `BlockWeights` nhân cột của khối b với `sqrt(D / (k · d_b))` (D = tổng số chiều, k = số khối, d_b = số chiều khối b)
-  để mỗi khối đóng góp ngang nhau, khối ít chiều (plus 34) không bị khối nhiều chiều (HOG 1764) lấn át.
+  để mỗi khối đóng góp ngang nhau, khối ít chiều không bị khối nhiều chiều lấn át.
 - **Chọn tham số:** `GridSearchCV` chọn `C ∈ {0.0001, 0.001, 0.01, 0.1, 1}` (không có C ≥ 10: hội tụ chậm).
   `best_at_edge = True` khi C tốt nhất nằm ở mép lưới; `converged = False` khi chạm `MAX_ITER`.
   `PARAM_GRID` và `MAX_ITER` ở mục *Tham số* của từng notebook.
 - **Mask:** mỗi notebook train cả có mask (chỉ pixel vỏ chuối) và không mask (cả ảnh) và in bảng so sánh;
-  `compare` có bảng tương tự cho cả 5 mô hình (gồm ResNet18). HOG chỉ tính trên ảnh xám.
+  `compare` có bảng tương tự cho cả 4 mô hình (gồm ResNet18). HOG chỉ tính trên ảnh xám.
 - **Chạy:** trên Kaggle, CPU là đủ (SVM của scikit-learn không dùng GPU).
 
 ## Cách làm
@@ -102,8 +99,8 @@ mục *Tham số*, Run All. Chỉ `resnet18` cần **Internet = On** (tải tr�
 **Tiền xử lý** (notebook `preprocessing`):
 1. Thu thập ảnh, nhãn = tên thư mục cha (ánh xạ về 4 lớp), bỏ thư mục augmented / synthetic.
 2. Loại trùng: MD5 trùng khác nhãn → bỏ cả hai; MD5 trùng cùng nhãn → giữ 1;
-   dHash 256 bit khác ≤ 6 bit cùng nhãn → giữ ảnh lớn nhất; gần giống nhưng khác nhãn → chỉ ghi ra để xem tay.
-3. Gom nhóm: ảnh khác ≤ 16 bit (bất kể nhãn) cùng nhóm, và 4 góc chụp của cùng 1 quả BananaID cùng nhóm;
+   pHash 256 bit khác ≤ 10 bit cùng nhãn → giữ ảnh lớn nhất; gần giống nhưng khác nhãn → chỉ ghi ra để xem tay.
+3. Gom nhóm: ảnh khác ≤ 24 bit (bất kể nhãn) cùng nhóm, và 4 góc chụp của cùng 1 quả BananaID cùng nhóm;
    cả nhóm luôn nằm cùng 1 tập → không rò rỉ (có assert: không nhóm / MD5 / quả nào nằm ở 2 tập).
 4. Chia theo nhóm, phân tầng theo (nhãn × dataset):
    - `mixed`: train / val / test = 70 / 15 / 15 % trên cả 3 dataset (tham số `SPLIT_RATIO`);
@@ -125,7 +122,7 @@ Các bài báo có cách làm tương tự các mô hình của nhóm (chi tiế
 
 | Mô hình của nhóm | Bài báo có cách làm tương tự |
 |---|---|
-| `svm_color`, `svm_full_plus` (màu, thống kê + SVM) | [R1] Mendoza & Aguilera (2004); [R2] Mazen & Nashat (2019); [R3] Zhu & Spachos (2021) |
+| `svm_color` (màu + SVM) | [R1] Mendoza & Aguilera (2004); [R2] Mazen & Nashat (2019); [R3] Zhu & Spachos (2021) |
 | `svm_hog`, `svm_hog_color` (HOG, HOG + màu + SVM) | [R4] Zhuang et al. (2019) |
 | `resnet18` (CNN, học chuyển giao) | [R5] Saranya et al. (2021); [R6] Chuquimarca et al. (2023) |
 | Tổng quan | [R7] Baglat et al. (2023) |
@@ -145,13 +142,14 @@ Các phương pháp lấy từ những nguồn sau:
 
 | Bước | Phương pháp | Nguồn | File |
 |---|---|---|---|
-| Loại trùng, gom nhóm ảnh gần trùng | dHash (difference hash) 16×16 = 256 bit, khoảng cách Hamming | [3] | `notebooks/preprocessing.ipynb` |
+| Loại trùng, gom nhóm ảnh gần trùng | pHash (perceptual hash, DCT) 16×16 = 256 bit, khoảng cách Hamming; ≤ 10 bit loại trùng, ≤ 24 bit gom nhóm | [22], [24] | `notebooks/preprocessing.ipynb` |
+| Chọn hàm hash | So aHash / dHash / pHash (64 và 256 bit) trên bản sao tổng hợp và cặp ảnh khác nhau: AUC, FPR ở mức bắt 95 % bản sao; pHash 256 bit tốt nhất. Chi tiết: `notebooks/README.md` mục 3.2, bước 2 | [3], [22], [23] | `notebooks/eda.ipynb` mục 10 |
 | Chia tập | Chia theo nhóm, phân tầng theo (nhãn × dataset); 5 fold CV trên train | [9] (`StratifiedGroupKFold`) | `notebooks/preprocessing.ipynb` |
 | Đưa ảnh về 224×224 | Pad vuông bằng lặp pixel biên + resize INTER_AREA | [10] | `notebooks/preprocessing.ipynb` |
 | Tách nền | Ngưỡng Otsu trên kênh S của HSV (`cv2.threshold` + `THRESH_OTSU`), mở/đóng hình thái học, giữ thành phần liên thông lớn, lấp lỗ (`scipy.ndimage.binary_fill_holes`). Cơ sở toán học: `notebooks/README.md` mục 3.2, bước 6 | [1], [2], [4], [10], [15], [16], [17] | `notebooks/preprocessing.ipynb` |
-| Đặc trưng màu | Đổi sang HSV; histogram 3D H × S × V (12³ ô) + mô-men thống kê của histogram từng kênh (mean, std, skewness, energy, smoothness, entropy) | [4], [2] | `notebooks/svm_color/`, `svm_hog_color/`, `svm_full_plus/` |
-| Phân loại | SVM tuyến tính (`LinearSVC` / liblinear, hinge loss, one-vs-rest), ghép khối có cân bằng; chọn C bằng GridSearchCV theo fold nhóm, scoring macro-F1. So sánh `LinearSVC` với `SVC(kernel="linear")`, OvR với OvO: `notebooks/README.md` mục 4.5 | [5], [9], [18], [19], [20], [21] | 4 notebook `svm_*` |
-| Đặc trưng HOG | Histogram of Oriented Gradients (`skimage.feature.hog`) + thống kê gradient (hướng, độ lớn, mật độ cạnh) | [6], [11], [4] | `notebooks/svm_hog/`, `svm_hog_color/`, `svm_full_plus/` |
+| Đặc trưng màu | Đổi sang HSV; histogram 3D H × S × V (12³ ô) | [2] | `notebooks/svm_color/`, `svm_hog_color/` |
+| Phân loại | SVM tuyến tính (`LinearSVC` / liblinear, hinge loss, one-vs-rest), ghép khối có cân bằng; chọn C bằng GridSearchCV theo fold nhóm, scoring macro-F1. So sánh `LinearSVC` với `SVC(kernel="linear")`, OvR với OvO: `notebooks/README.md` mục 4.4 | [5], [9], [18], [19], [20], [21] | 3 notebook `svm_*` |
+| Đặc trưng HOG | Histogram of Oriented Gradients (`skimage.feature.hog`) trên ảnh xám | [6], [11] | `notebooks/svm_hog/`, `svm_hog_color/` |
 | CNN | ResNet18 tiền huấn luyện ImageNet, fine-tune | [7], [13], [12] | `notebooks/resnet18/` |
 | Giải thích | Grad-CAM | [8] | `notebooks/resnet18/` |
 | Đánh giá | accuracy, precision / recall / F1 macro, ma trận nhầm lẫn; độ lệch chuẩn bootstrap | [14], [9] | mục *Hàm dùng chung* của mọi notebook mô hình |
@@ -159,7 +157,7 @@ Các phương pháp lấy từ những nguồn sau:
 1. Otsu, N. (1979). A threshold selection method from gray-level histograms. *IEEE Transactions on Systems, Man, and Cybernetics*, 9(1), 62–66. doi:10.1109/TSMC.1979.4310076
 2. Smith, A. R. (1978). Color gamut transform pairs. *ACM SIGGRAPH Computer Graphics*, 12(3), 12–19. (không gian màu HSV)
 3. Krawetz, N. (2013). *Kind of Like That*. The Hacker Factor Blog. https://www.hackerfactor.com/blog/index.php?/archives/529-Kind-of-Like-That.html (dHash)
-4. Gonzalez, R. C., & Woods, R. E. (2018). *Digital Image Processing* (4th ed.). Pearson. (mô tả kết cấu bằng mô-men thống kê của histogram)
+4. Gonzalez, R. C., & Woods, R. E. (2018). *Digital Image Processing* (4th ed.). Pearson. (lọc Gauss, hình thái học, thành phần liên thông)
 5. Cortes, C., & Vapnik, V. (1995). Support-vector networks. *Machine Learning*, 20(3), 273–297.
 6. Dalal, N., & Triggs, B. (2005). Histograms of oriented gradients for human detection. *CVPR 2005*, 886–893.
 7. He, K., Zhang, X., Ren, S., & Sun, J. (2016). Deep residual learning for image recognition. *CVPR 2016*, 770–778.
@@ -177,3 +175,6 @@ Các phương pháp lấy từ những nguồn sau:
 19. Chang, C.-C., & Lin, C.-J. (2011). LIBSVM: A library for support vector machines. *ACM Transactions on Intelligent Systems and Technology*, 2(3), 27. doi:10.1145/1961189.1961199 (`SVC`)
 20. Hsieh, C.-J., Chang, K.-W., Lin, C.-J., Keerthi, S. S., & Sundararajan, S. (2008). A dual coordinate descent method for large-scale linear SVM. *ICML 2008*, 408–415. (thuật toán giải của liblinear)
 21. Hsu, C.-W., & Lin, C.-J. (2002). A comparison of methods for multiclass support vector machines. *IEEE Transactions on Neural Networks*, 13(2), 415–425. doi:10.1109/72.991427 (one-vs-rest, one-vs-one)
+22. Krawetz, N. (2011). *Looks Like It*. The Hacker Factor Blog. https://www.hackerfactor.com/blog/index.php?/archives/432-Looks-Like-It.html (aHash, pHash)
+23. Zauner, C. (2010). *Implementation and Benchmarking of Perceptual Image Hash Functions*. Master's thesis, Upper Austria University of Applied Sciences, Hagenberg. (so sánh các hàm hash cảm nhận)
+24. Ahmed, N., Natarajan, T., & Rao, K. R. (1974). Discrete cosine transform. *IEEE Transactions on Computers*, C-23(1), 90–93. doi:10.1109/T-C.1974.223784 (DCT, nền của pHash)

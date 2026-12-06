@@ -9,7 +9,7 @@ Mục lục
 1. [Toàn cảnh](#1-toàn-cảnh)
 2. [Khái niệm dùng chung](#2-khái-niệm-dùng-chung): chia tập, 2 cách chia, độ đo, std bootstrap, mask
 3. [`preprocessing.ipynb`](#3-preprocessingipynb)
-4. [4 notebook SVM](#4-bốn-notebook-svm)
+4. [3 notebook SVM](#4-ba-notebook-svm)
 5. [`resnet18.ipynb`](#5-resnet18ipynb)
 6. [`compare.ipynb`](#6-compareipynb)
 7. [Muốn thay đổi thì phải chạy lại gì](#7-muốn-thay-đổi-thì-phải-chạy-lại-gì)
@@ -30,7 +30,6 @@ preprocessing.ipynb ──► banana_preprocessed/  (ảnh 224×224, mask, manif
       ├──► svm_color.ipynb      ─┐
       ├──► svm_hog.ipynb        ─┤
       ├──► svm_hog_color.ipynb  ─┼─► mỗi notebook lưu results.csv (cùng định dạng)
-      ├──► svm_full_plus.ipynb  ─┤
       └──► resnet18.ipynb       ─┘
                                   │
                                   ▼
@@ -39,12 +38,14 @@ preprocessing.ipynb ──► banana_preprocessed/  (ảnh 224×224, mask, manif
 
 - **Mọi code nằm trong notebook.** Không có file `.py`. Notebook nào cũng tự chạy được sau khi import lên Kaggle.
 - **Tham số nằm ở cell đầu** (mục *1. Tham số*, biến viết hoa). Muốn đổi cấu hình thì chỉ sửa ở đó.
-- **Mục "Hàm dùng chung"** (đọc ảnh, tính độ đo, vẽ ma trận nhầm lẫn) giống hệt nhau ở 5 notebook mô hình, để
-  `results.csv` có cùng định dạng. Sửa ở một notebook thì phải sửa ở cả 5 (và `compare` nếu đụng `summary_table`
+- **Mục "Hàm dùng chung"** (đọc ảnh, tính độ đo, vẽ ma trận nhầm lẫn) giống hệt nhau ở 4 notebook mô hình, để
+  `results.csv` có cùng định dạng. Sửa ở một notebook thì phải sửa ở cả 4 (và `compare` nếu đụng `summary_table`
   hay `plot_confusion`).
-- `eda.ipynb` là notebook khám phá dữ liệu ban đầu, không nằm trong luồng trên.
+- `eda.ipynb` là notebook khám phá dữ liệu ban đầu, không nằm trong luồng trên. Mục 1–9 khảo sát dữ liệu **thô** bằng
+  dHash 64 bit (ngưỡng lỏng, chỉ để khảo sát sơ bộ). Mục 10 so sánh 6 hàm hash, là căn cứ để `preprocessing` dùng
+  pHash 256 bit (xem 3.2, bước 2). Số liệu loại trùng **chính thức** lấy từ `preprocessing`, không lấy từ EDA.
 
-Thứ tự chạy: `preprocessing` → 5 notebook mô hình (độc lập, chạy song song được) → `compare`.
+Thứ tự chạy: `preprocessing` → 4 notebook mô hình (độc lập, chạy song song được) → `compare`.
 
 ---
 
@@ -64,7 +65,7 @@ chỉ cần "nhớ" ảnh train là đoán đúng ảnh test. Khi đó điểm t
 
 Vì vậy `preprocessing` gom ảnh thành **nhóm** và cả nhóm luôn nằm trong cùng 1 tập. Hai ảnh cùng nhóm khi:
 
-- dHash khác nhau ≤ `GROUP_THR` = 16 bit (trông gần giống nhau), **hoặc**
+- pHash khác nhau ≤ `GROUP_THR` = 24 bit (trông gần giống nhau), **hoặc**
 - là 2 góc chụp của cùng 1 quả BananaID (BananaID chụp mỗi quả 4 góc: Top / Bottom / Left / Right).
 
 BananaImageBD và BananaRipeness_GitHub không ghi ID quả trong tên file, nên chỉ tách được ảnh gần trùng.
@@ -102,7 +103,7 @@ có 14–16 % ảnh nằm ở test.
 - Train 70 % vẫn đủ cho SVM, và ResNet18 bắt đầu từ trọng số ImageNet nên không cần quá nhiều ảnh.
 
 **Nếu đổi:** sửa `SPLIT_RATIO` (vd. `{"train": 0.80, "val": 0.10, "test": 0.10}`), rồi chạy lại `preprocessing` và
-cả 5 mô hình. Train lớn hơn thì mô hình học tốt hơn một chút, nhưng điểm test dao động nhiều hơn.
+cả 4 mô hình. Train lớn hơn thì mô hình học tốt hơn một chút, nhưng điểm test dao động nhiều hơn.
 
 **5 fold CV trên train** (`cv_fold_mixed`, `cv_fold_external`; ảnh không thuộc train có giá trị -1): SVM dùng để chọn
 `C` mà không phải đụng tới val. Fold cũng chia theo nhóm, nên chọn `C` không bị rò rỉ.
@@ -166,8 +167,8 @@ khoảng 100 lần.
 `preprocessing` lưu **ảnh đầy đủ và mask riêng** (`images/`, `masks/`). Việc tô nền / lọc pixel làm trong từng notebook
 mô hình, nên **một bản preprocessing dùng cho cả hai chế độ**, không cần chạy lại khi đổi chế độ.
 
-Cả **5 notebook mô hình** đều train hai chế độ (`USE_MASK = [True, False]`), giữ nguyên mọi thứ khác (tập, seed, tham số),
-nên khác biệt giữa hai cột chỉ do tách nền. Mỗi notebook in bảng so sánh; `compare` gộp thành 1 bảng cho cả 5 mô hình
+Cả **4 notebook mô hình** đều train hai chế độ (`USE_MASK = [True, False]`), giữ nguyên mọi thứ khác (tập, seed, tham số),
+nên khác biệt giữa hai cột chỉ do tách nền. Mỗi notebook in bảng so sánh; `compare` gộp thành 1 bảng cho cả 4 mô hình
 (cột `delta = mask − nomask`). Nếu **không mask** tốt hơn hẳn ở test nhưng tệ hơn ở external, nhiều khả năng mô hình đang
 dùng nền (đặc trưng riêng của từng dataset) chứ không dùng vỏ chuối. Với ResNet18, Grad-CAM trên mô hình không mask
 (mục 5) cho thấy thêm mạng nhìn vào đâu.
@@ -192,14 +193,18 @@ so sánh được với nhau.
 | `DATASET_DIRS` | 3 đường dẫn | Thư mục gốc của 3 dataset (cột Input bên phải Kaggle) | Phải đúng thư mục chứa các thư mục nhãn |
 | `OUTPUT_DIR` | `/kaggle/working/banana_preprocessed` | Nơi lưu kết quả | |
 | `IMAGE_SIZE` | 224 | Cạnh ảnh lưu ra | 224 là kích thước ResNet18 học trên ImageNet. Nhỏ hơn thì nhanh hơn nhưng mất chi tiết vỏ (đốm nhỏ); lớn hơn thì chậm, ResNet không được lợi nhiều |
-| `DUP_THR` | 6 (bit) | dHash khác ≤ 6 / 256 bit **và cùng nhãn** → coi là bản sao, giữ 1 ảnh | Tăng: xoá nhiều hơn, có thể xoá nhầm ảnh khác nhau thật. Giảm: giữ lại bản sao, dữ liệu "phồng" |
-| `GROUP_THR` | 16 (bit) | dHash khác ≤ 16 / 256 bit (bất kể nhãn) → cùng nhóm, bắt buộc cùng tập | Tăng: nhóm to hơn, chống rò rỉ chặt hơn, nhưng chia tập kém cân bằng. Giảm: dễ rò rỉ |
+| `DUP_THR` | 10 (bit) | pHash khác ≤ 10 / 256 bit (3,9 %) **và cùng nhãn** → coi là bản sao, giữ 1 ảnh | Tăng: xoá nhiều hơn, có thể xoá nhầm ảnh khác nhau thật. Giảm: giữ lại bản sao, dữ liệu "phồng" |
+| `GROUP_THR` | 24 (bit) | pHash khác ≤ 24 / 256 bit (9,4 %, bất kể nhãn) → cùng nhóm, bắt buộc cùng tập | Tăng: nhóm to hơn, chống rò rỉ chặt hơn, nhưng chia tập kém cân bằng. Giảm: dễ rò rỉ |
+| `SWEEP_BITS` | 4, 6, …, 40 (bit) | Các ngưỡng để in bảng kiểm tra `threshold_sweep.csv` trên dữ liệu thật | Chỉ để kiểm tra, không đổi kết quả |
 | `EXTERNAL_DATASET` | `BananaImageBD` | Dataset làm kiểm định ngoài | Đổi sang dataset khác thì câu hỏi "tổng quát hoá" đổi theo |
-| `SPLIT_RATIO` | 0.70 / 0.15 / 0.15 | Tỉ lệ train / val / test (xem 2.3) | Mỗi số là bội của 0.05, tổng = 1. Đổi thì phải chạy lại cả 5 mô hình |
+| `SPLIT_RATIO` | 0.70 / 0.15 / 0.15 | Tỉ lệ train / val / test (xem 2.3) | Mỗi số là bội của 0.05, tổng = 1. Đổi thì phải chạy lại cả 4 mô hình |
 | `SEED` | 42 | Cố định ngẫu nhiên khi chia tập | Đổi seed → tập train / val / test khác, kết quả mọi mô hình đổi theo |
 
-Hai ngưỡng 6 và 16 bit được chọn theo kinh nghiệm. 6 / 256 ≈ 2 % số bit, tức gần như cùng một ảnh (resize, nén lại).
-16 / 256 ≈ 6 %, tức cùng cảnh chụp nhưng hơi khác. Nên mở `cross_label_pairs.csv` và vài nhóm lớn để kiểm tra bằng mắt.
+Hai ngưỡng 10 và 24 bit chọn theo phân bố khoảng cách pHash đo ở `eda.ipynb` mục 10 (xem 3.2, bước 2): bản sao
+tập trung dưới 4 % số bit, còn ảnh khác nhau hầu như đều trên 15 % (1 % cặp gần nhất vẫn cách 37,5 %). 10 bit (3,9 %)
+bắt gần hết bản sao; 24 bit (9,4 %) rộng hơn để gom nhóm mà vẫn cách xa vùng ảnh khác nhau. Bảng
+`threshold_sweep.csv` (in ra khi chạy) kiểm tra lại 2 ngưỡng trên dữ liệu thật; nên mở thêm `cross_label_pairs.csv`
+và vài nhóm lớn để xem bằng mắt.
 
 ### 3.2. Sáu bước
 
@@ -210,23 +215,45 @@ Hai ngưỡng 6 và 16 bit được chọn theo kinh nghiệm. 6 / 256 ≈ 2 % s
   không so được với các nghiên cứu khác. Mô hình tự tăng cường dữ liệu khi cần (ResNet18).
 - Thư mục có tên không nằm trong `LABEL_MAP` thì bỏ qua.
 
-**Bước 2: Vân tay** (`dhash`, `fingerprint`)
+**Bước 2: Vân tay** (`phash`, `fingerprint`)
 - **MD5** của file: 2 file giống nhau từng byte thì MD5 giống nhau.
-- **dHash 16 × 16 = 256 bit**: thu ảnh xám về 17 × 16, mỗi bit cho biết pixel bên phải có sáng hơn pixel bên trái không.
-  Hai ảnh trông giống nhau (resize, nén lại, chỉnh sáng nhẹ) thì chỉ khác vài bit.
-  **Vì sao dHash:** nhanh, không cần học, ít bị ảnh hưởng bởi kích thước và độ nén. 256 bit (thay vì 64 bit
-  thường dùng) để phân biệt tốt hơn các ảnh chuối vốn rất giống nhau về bố cục.
+- **pHash 16 × 16 = 256 bit** (perceptual hash): ảnh xám thu về 64 × 64 → biến đổi DCT 2 chiều → giữ 16 × 16 hệ số
+  tần số thấp (bố cục sáng tối tổng thể) → mỗi bit = hệ số lớn hơn trung vị. Hai ảnh trông giống nhau (resize, nén
+  lại, chỉnh sáng) thì chỉ khác vài bit; số bit khác nhau gọi là khoảng cách Hamming.
+- **Vì sao pHash 256 bit** (`eda.ipynb` mục 10, kết quả lưu ở `hash_compare/`): so 6 hash phổ biến trên đáp án biết
+  trước: 400 ảnh thật × 7 phép nhân bản (thu nhỏ, nén JPEG, chỉnh sáng / tương phản, mờ, cắt viền 5 %, thu nhỏ + nén)
+  và 20 000 cặp ảnh khác nhau cùng dataset, cùng nhãn. So ở cùng mức bắt 95 % bản sao:
+
+  | Hash | AUC | Ảnh khác bị coi nhầm là trùng (FPR) | Bản sao: trung vị | Ảnh khác: 1 % gần nhất |
+  |---|---|---|---|---|
+  | **pHash-256** (đang dùng) | 0,999 | **0,24 %** | 0,8 % bit | 37,5 % bit |
+  | pHash-64 | 0,9995 | 0,30 % | 0 % | 21,9 % |
+  | dHash-64 | 0,998 | 1,50 % | 1,6 % | 14,1 % |
+  | dHash-256 (bản preprocessing đầu) | 0,994 | 4,79 % | 2,3 % | 16,4 % |
+  | aHash-64 | 0,994 | 5,32 % | 0 % | 4,7 % |
+  | aHash-256 | 0,993 | 5,77 % | 0 % | 5,9 % |
+
+  pHash tách bản sao với ảnh khác tốt nhất: giữa 2 phân bố có khoảng trống rộng (bản sao gần 0, ảnh khác từ khoảng
+  15 % trở lên), nên đặt được ngưỡng vừa bắt gần hết bản sao vừa không xoá nhầm. Chọn 256 bit thay vì 64 bit vì
+  khoảng trống rộng hơn (ảnh khác gần nhất cách 37,5 % so với 21,9 %), an toàn hơn khi chọn ngưỡng. Giải thích có thể (chưa kiểm
+  chứng riêng): DCT giữ phần tần số thấp (hình dạng, bố cục sáng tối), ít đổi khi ảnh bị nén hay đổi kích thước; còn
+  dHash / aHash so từng pixel của ảnh thu nhỏ, nên trên nền đồng màu (nền trắng / xám của ảnh chuối) nhiều bit dễ lật.
+- **So với quy tắc cũ** (cùng mục 10, áp lên dữ liệu thật): dHash 64 bit ≤ 6 bit (EDA ban đầu) coi 15 251 cặp là trùng,
+  trong đó 54,9 % khác nhãn và 97,4 % cặp BananaID là 2 quả khác nhau, tức gộp nhầm hàng loạt. dHash 256 bit (bản
+  preprocessing đầu) gần như không xoá nhầm nhưng chỉ bắt 51,6 % bản sao ở ≤ 6 bit.
+- **Hạn chế:** cả 6 hash đều phụ thuộc vị trí, nên ảnh bị **cắt viền** chỉ bắt được khoảng 67–71 %. Ảnh tăng cường
+  (lật, xoay, cắt) đã bị loại ở bước 1 nên ảnh hưởng không lớn.
 
 **Bước 3: Loại trùng** (`remove_duplicates`), theo thứ tự:
 - a. Cùng MD5 nhưng **khác nhãn** → bỏ **tất cả**: cùng 1 ảnh mà mang 2 nhãn thì không biết nhãn nào đúng.
 - b. Cùng MD5, cùng nhãn → giữ 1.
-- c. dHash khác ≤ `DUP_THR` bit, cùng nhãn → mỗi cụm giữ ảnh **độ phân giải lớn nhất**.
-- d. dHash gần giống nhưng **khác nhãn** → **không** tự xoá (có thể là 2 quả khác nhau thật), chỉ ghi vào
+- c. pHash khác ≤ `DUP_THR` bit, cùng nhãn → mỗi cụm giữ ảnh **độ phân giải lớn nhất**.
+- d. pHash gần giống nhưng **khác nhãn** → **không** tự xoá (có thể là 2 quả khác nhau thật), chỉ ghi vào
   `cross_label_pairs.csv` để xem tay.
 
 **Bước 4: Gom nhóm** (`fruit_id`, `make_groups`)
 - Lấy ID quả BananaID từ tên file `<Giống>_<Nhãn>_<Góc>_<ID>` (vd. `Saba_Overripe_Bottom_0010`).
-- Nối mọi cặp có dHash khác ≤ `GROUP_THR` bit và mọi ảnh cùng ID quả, rồi lấy **thành phần liên thông**:
+- Nối mọi cặp có pHash khác ≤ `GROUP_THR` bit và mọi ảnh cùng ID quả, rồi lấy **thành phần liên thông**:
   A gần B, B gần C thì A, B, C cùng nhóm.
 
 **Bước 5: Chia tập** (`split_train_val_test`, `cv_folds`, `check_no_leakage`)
@@ -234,8 +261,8 @@ Hai ngưỡng 6 và 16 bit được chọn theo kinh nghiệm. 6 / 256 ≈ 2 % s
   giống nhau (xem 2.3). Notebook in tỉ lệ thực tế của từng cách chia.
 - Hai cách chia `mixed` / `external` (xem 2.4), và 5 fold CV trên train cho mỗi cách chia.
 - `check_no_leakage` **dừng notebook** (assert) nếu 1 nhóm / 1 MD5 / 1 quả nằm ở 2 tập, hoặc nếu ảnh ngoài train có
-  dHash gần (≤ `GROUP_THR`) một ảnh train. Bảng in ra có cột `bit_gan_train_nhat`: số bit của cặp gần nhất giữa
-  tập đó và train. Số này phải lớn hơn 16.
+  pHash gần (≤ `GROUP_THR`) một ảnh train. Bảng in ra có cột `bit_gan_train_nhat`: số bit của cặp gần nhất giữa
+  tập đó và train. Số này phải lớn hơn `GROUP_THR` (24).
 
 **Bước 6: Ảnh và mask** (`pad_square`, `otsu_mask`, `save_image_and_mask`)
 - **Pad vuông** bằng lặp pixel biên (`BORDER_REPLICATE`) rồi resize 224 × 224 (`INTER_AREA`).
@@ -309,6 +336,7 @@ banana_preprocessed/
 | Bảng | Kỳ vọng | Nếu không đúng |
 |---|---|---|
 | Số ảnh theo dataset × nhãn | Không lớp nào quá ít | Kiểm tra `LABEL_MAP`, đường dẫn |
+| Kiểm tra ngưỡng (`threshold_sweep.csv`) | Ở `DUP_THR`: `khac_nhan_pct` thấp, `bananaid_khac_qua` ≈ 0. Ở `GROUP_THR`: vài cặp khác quả là chấp nhận được (chỉ gom, không xoá) | `so_cap` / `khac_nhan_pct` tăng vọt ở ngưỡng thấp hơn → hạ ngưỡng tương ứng rồi chạy lại |
 | Ảnh bị loại theo lý do | Loại trùng vài phần trăm | Loại quá nhiều → `DUP_THR` quá lớn hoặc dataset có nhiều bản sao |
 | Cặp gần giống khác nhãn | Ít, và nên mở xem vài cặp | Nhiều → nhãn gốc mâu thuẫn, ghi vào báo cáo |
 | Chia theo quả | "Số tập tối đa của 1 quả" = 1 | > 1 là rò rỉ (notebook đã assert, nên không thể xảy ra) |
@@ -318,28 +346,27 @@ banana_preprocessed/
 
 ---
 
-## 4. Bốn notebook SVM
+## 4. Ba notebook SVM
 
-### 4.1. Bốn mô hình trả lời 4 câu hỏi
+### 4.1. Ba mô hình trả lời 3 câu hỏi
 
 | Notebook | Khối đặc trưng | Số chiều | Câu hỏi |
 |---|---|---|---|
 | `svm_color` | histogram 3D HSV | 1728 | Chỉ dùng màu thì được bao nhiêu? |
-| `svm_hog` | HOG (gray hoặc rgb) | 1764 | Chỉ dùng hình dạng / kết cấu thì được bao nhiêu? |
+| `svm_hog` | HOG (ảnh xám) | 1764 | Chỉ dùng hình dạng / kết cấu thì được bao nhiêu? |
 | `svm_hog_color` | HOG + histogram 3D HSV | 3492 | Ghép màu và hình dạng có tốt hơn từng loại không? |
-| `svm_full_plus` | HOG + histogram 3D HSV + plus (34 thống kê) | 3526 | Thống kê tóm tắt có đóng góp thêm không? |
 
-Cả 4 notebook có **cùng bố cục và cùng cách huấn luyện**, chỉ khác phần đặc trưng. Đây là thí nghiệm **bóc tách**
+Cả 3 notebook có **cùng bố cục và cùng cách huấn luyện**, chỉ khác phần đặc trưng. Đây là thí nghiệm **bóc tách**
 (ablation): mỗi lần thêm 1 khối, nên chênh lệch điểm cho biết khối đó đóng góp bao nhiêu.
 
 Bố cục: 1. Tham số → 2. Hàm dùng chung → 3. Đọc dữ liệu → 4. Đặc trưng → 5. Huấn luyện → 6. Kết quả →
 7. Cấu hình tốt nhất (theo val) → 8. Xem ảnh test bị nhầm.
 
 **Kích thước ảnh của mọi notebook SVM:** ảnh và mask 224 × 224 của `preprocessing` được thu về **128 × 128**
-(`SVM_SIZE`) ngay khi đọc (`read_small`: ảnh `INTER_AREA`, mask `INTER_NEAREST`). Mọi khối đặc trưng (HSV, HOG,
-thống kê) dùng chung ảnh 128 này, nên 4 notebook SVM so được với nhau trên cùng một đầu vào (xem 10.1).
+(`SVM_SIZE`) ngay khi đọc (`read_small`: ảnh `INTER_AREA`, mask `INTER_NEAREST`). Mọi khối đặc trưng (HSV, HOG)
+dùng chung ảnh 128 này, nên 3 notebook SVM so được với nhau trên cùng một đầu vào (xem 10.1).
 
-### 4.2. Đặc trưng màu: histogram 3D HSV (`svm_color`, `svm_hog_color`, `svm_full_plus`)
+### 4.2. Đặc trưng màu: histogram 3D HSV (`svm_color`, `svm_hog_color`)
 
 - **Vì sao HSV, không phải RGB:** độ chín thể hiện chủ yếu ở **sắc độ** (xanh → vàng → nâu). HSV tách sắc độ (H) khỏi
   độ sáng (V), nên ảnh chụp sáng hay tối không làm đổi H nhiều. Với RGB, ánh sáng đổi thì cả 3 kênh đều đổi.
@@ -353,7 +380,7 @@ thống kê) dùng chung ảnh 128 này, nên 4 notebook SVM so được với n
 |---|---|---|
 | `HSV_BINS` | 12 | Số chiều = bins³. 8 → 512 chiều: thô hơn, ít overfit. 16 → 4096 chiều: mịn hơn nhưng thưa hơn, cần nhiều ảnh hơn |
 
-### 4.3. Đặc trưng hình dạng: HOG (`svm_hog`, `svm_hog_color`, `svm_full_plus`)
+### 4.3. Đặc trưng hình dạng: HOG (`svm_hog`, `svm_hog_color`)
 
 HOG (Dalal & Triggs, 2005) mô tả ảnh bằng **hướng của các cạnh** trong từng ô nhỏ:
 
@@ -365,8 +392,8 @@ HOG (Dalal & Triggs, 2005) mô tả ảnh bằng **hướng của các cạnh** 
    Có 7 × 7 block chồng nhau → 7 × 7 × 4 × 9 = **1764 chiều**.
 
 - **HOG chỉ tính trên ảnh xám**, đúng với HOG trong môn học: `cv2.cvtColor(..., COLOR_RGB2GRAY)`,
-  Y = 0.299 R + 0.587 G + 0.114 B (ITU-R BT.601). `hog_stats` của `svm_full_plus` (4.4) cũng dùng ảnh xám.
-  Thông tin màu do khối HSV đảm nhận (`svm_hog_color`, `svm_full_plus`).
+  Y = 0.299 R + 0.587 G + 0.114 B (ITU-R BT.601).
+  Thông tin màu do khối HSV đảm nhận (`svm_hog_color`).
 - **Vì sao 128:** HOG phụ thuộc vị trí cell, nên mọi ảnh phải cùng kích thước. 128 đủ thấy đốm và vết nhăn mà
   vẫn nhanh.
 - **Lưu ý:** HOG gần như **không mang thông tin màu**, nên một mình HOG khó phân biệt Unripe (xanh) với Ripe (vàng)
@@ -379,22 +406,7 @@ HOG (Dalal & Triggs, 2005) mô tả ảnh bằng **hướng của các cạnh** 
 | `ORIENTATIONS` | 9 | Số bin hướng; 9 là giá trị của bài báo gốc |
 | `CELLS_PER_BLOCK` | 2 | Vùng chuẩn hoá; 2 × 2 là chuẩn |
 
-### 4.4. Khối plus: 34 thống kê (`svm_full_plus`)
-
-- `hsv_stats` (18 = 3 kênh × 6): mean, std, skewness, energy, smoothness, entropy trên histogram 256 mức của H, S, V
-  (Gonzalez & Woods). Ví dụ mean H là "màu trung bình", std V là "độ loang lổ sáng tối".
-- `hog_stats` (16): trên ảnh xám 128 × 128, trong mask đã **co 3 pixel** (bỏ viền quả, nơi nền vừa tô trắng tạo cạnh
-  giả): 9 bin hướng gradient toàn quả + 6 thống kê của độ lớn gradient + **mật độ cạnh** (tỉ lệ pixel có gradient
-  > 32). Khác HOG (gắn với vị trí từng cell), các số này mô tả kết cấu chung của vỏ. Vỏ quá chín có nhiều đốm nên
-  gradient mạnh và nhiều cạnh hơn.
-- 34 chiều rất ít so với 1764 + 1728, nên phải **cân bằng khối** (4.5), nếu không khối này gần như không có tiếng nói.
-
-| Tham số | Giá trị | Nếu đổi |
-|---|---|---|
-| `EDGE_THRESHOLD` | 32 | Ngưỡng coi là cạnh. Thấp → tính cả nhiễu nhỏ; cao → chỉ cạnh rất rõ |
-| `ERODE_ITERATIONS` | 3 | Số pixel co mask. 0 → viền quả bị tính là cạnh; lớn → mất phần quả mỏng |
-
-### 4.5. Huấn luyện
+### 4.4. Huấn luyện
 
 ```
 X (đặc trưng) ──► StandardScaler ──► [BlockWeights] ──► LinearSVC(hinge, class_weight="balanced")
@@ -405,13 +417,14 @@ X (đặc trưng) ──► StandardScaler ──► [BlockWeights] ──► Li
 lớn sẽ lấn át nếu không chuẩn hoá. Scaler nằm **trong** Pipeline, nên trong mỗi fold CV nó chỉ học trên phần train
 của fold đó, không rò rỉ.
 
-**`BlockWeights` (cân bằng khối):** sau chuẩn hoá, mỗi cột đóng góp như nhau, nên khối 1764 chiều đóng góp gấp ~52 lần
-khối 34 chiều. `BlockWeights` nhân cột của khối b với `sqrt(D / (k · d_b))`:
+**`BlockWeights` (cân bằng khối):** sau chuẩn hoá, mỗi cột đóng góp như nhau, nên khối nhiều chiều hơn sẽ đóng góp
+nhiều hơn. `BlockWeights` nhân cột của khối b với `sqrt(D / (k · d_b))`:
 
 - D = tổng số chiều, k = số khối, d_b = số chiều khối b.
 - Sau khi nhân, mỗi khối đóng góp D / k vào bình phương khoảng cách, tức **ngang nhau**. Tổng vẫn bằng D như trước,
   nên dùng chung được 1 lưới `C`.
-- Ví dụ `svm_full_plus` (D = 3526, k = 3): HOG nhân ≈ 0,82; histogram HSV ≈ 0,83; plus nhân ≈ 5,9.
+- `svm_hog_color` (D = 3492, k = 2): HOG nhân ≈ 0,995; histogram HSV ≈ 1,005. Hai khối gần bằng nhau nên bước này
+  gần như không đổi gì; nó chỉ quan trọng khi ghép các khối có số chiều chênh nhau nhiều.
 - Notebook chỉ có 1 khối thì không cần bước này (trọng số = 1).
 
 **`LinearSVC` (SVM tuyến tính):** tìm siêu phẳng w·x + b tách các lớp với **margin lớn nhất**, cho phép một số điểm nằm
@@ -440,7 +453,7 @@ Cả hai lớp dưới đây đều là SVM tuyến tính: cùng tìm siêu ph�
 | Lưu support vector | Có (`support_vectors_`) | Không |
 
 Mỗi notebook SVM train khoảng 100 lần (5 giá trị `C` × 5 fold × 4 lần chạy, cộng lần train lại trên cả train), mỗi lần
-vài nghìn ảnh × 1764–3526 chiều, nên `LinearSVC` nhanh hơn nhiều lần. Kết quả hai cách rất gần nhau; chênh lệch nhỏ chỉ
+vài nghìn ảnh × 1728–3492 chiều, nên `LinearSVC` nhanh hơn nhiều lần. Kết quả hai cách rất gần nhau; chênh lệch nhỏ chỉ
 đến từ one-vs-one / one-vs-rest và việc phạt `b`. Trong báo cáo ghi: *SVM tuyến tính (soft-margin, hinge loss), cài đặt
 bằng `LinearSVC` (liblinear)*.
 
@@ -466,7 +479,7 @@ so sánh các cách ghép nhiều lớp: Hsu & Lin (2002) [21]. Danh sách đầ
 **Cấu hình SVM: phần nào giữ mặc định, phần nào chỉnh**
 
 Mô hình là SVM tuyến tính chuẩn của scikit-learn: các tham số thuộc **cấu trúc** mô hình giữ mặc định, còn các tham số
-**ảnh hưởng nhiều đến kết quả** đều được chỉnh. Cùng một cấu hình cho cả 4 notebook SVM.
+**ảnh hưởng nhiều đến kết quả** đều được chỉnh. Cùng một cấu hình cho cả 3 notebook SVM.
 
 Giữ mặc định:
 
@@ -492,8 +505,8 @@ Chỉnh khác mặc định:
 | `dual` | `"auto"` | `True` | Bắt buộc khi dùng hinge loss, không đổi mô hình |
 | `random_state`, `n_jobs` | `None` | 42, -1 | Chạy lại ra cùng kết quả; nhanh hơn |
 
-`svm_hog_color` và `svm_full_plus` có thêm bước **`BlockWeights`** (nhóm tự viết, scikit-learn không có) để các khối
-đặc trưng đóng góp ngang nhau.
+`svm_hog_color` có thêm bước **`BlockWeights`** (nhóm tự viết, scikit-learn không có) để 2 khối đặc trưng đóng góp
+ngang nhau.
 
 **Đoạn mô tả dùng cho báo cáo:**
 
@@ -518,14 +531,14 @@ Không nên viết chung chung là "dùng mặc định": `C`, `class_weight` v�
   C có điểm trung bình cao nhất được chọn, rồi mô hình được huấn luyện lại trên **toàn bộ train**.
 - Số lần chạy: (2 cách chia) × (2 chế độ mask) = 4 lần ở mỗi notebook SVM (HOG chỉ chạy ảnh xám).
   Mỗi lần fit 5 C × 5 fold + 1 lần fit cuối.
-- Tên cấu hình (cả 4 notebook SVM): `linear_<mask|nomask>` (vd. `linear_mask`).
+- Tên cấu hình (cả 3 notebook SVM): `linear_<mask|nomask>` (vd. `linear_mask`).
 
 **Dòng log mỗi lần chạy**, vd.
 `mixed linear_mask CV 0.812 | val 0.805 | test 0.798 | C = 0.01 | iter 63 | 12s`:
 macro-F1 CV trên train, trên val và trên test; C được chọn; số vòng lặp; thời gian. CV cao hơn hẳn val / test là dấu hiệu
 overfit hoặc val / test khác phân bố.
 
-### 4.6. Kết quả
+### 4.5. Kết quả
 
 `results.csv` có các cột chung (2.5, 2.6) cộng thêm:
 
@@ -611,7 +624,7 @@ Output: `results.csv` (`config = <mask|nomask>_seed<n>`, thêm cột `use_mask`,
 
 ## 6. `compare.ipynb`
 
-**Mục đích:** gộp `results.csv` của 5 mô hình thành bảng và hình cho slide / báo cáo. Không huấn luyện gì.
+**Mục đích:** gộp `results.csv` của 4 mô hình thành bảng và hình cho slide / báo cáo. Không huấn luyện gì.
 
 1. **Tham số:** `RESULT_FILES` là đường dẫn `results.csv` của từng mô hình. Mô hình chưa chạy thì để trống.
 2. **Chọn 1 cấu hình mỗi mô hình** theo macro-F1 **val** (mixed). Mỗi mô hình có nhiều cấu hình (mask, seed);
@@ -620,7 +633,7 @@ Output: `results.csv` (`config = <mask|nomask>_seed<n>`, thêm cột `use_mask`,
 4. **Biểu đồ cột** macro-F1 test vs external (`compare.png`): khoảng chênh 2 cột cho biết mô hình giảm bao nhiêu khi gặp
    dataset lạ.
 5. **Ma trận nhầm lẫn** và **F1 từng lớp** trên test của mỗi mô hình.
-6. **Bảng có mask / không mask** cho cả 5 mô hình (`mask_compare.csv`, `mask_compare_table.csv`): với mỗi
+6. **Bảng có mask / không mask** cho cả 4 mô hình (`mask_compare.csv`, `mask_compare_table.csv`): với mỗi
    (mô hình, use_mask), chọn cấu hình tốt nhất theo val (ResNet18: seed tốt nhất) rồi lấy macro-F1 test và external;
    cột `delta = mask − nomask`. `results.csv` của ResNet18 bản cũ (chưa có cột `use_mask`) bị bỏ qua ở bảng này.
 
@@ -628,7 +641,7 @@ Output: `results.csv` (`config = <mask|nomask>_seed<n>`, thêm cột `use_mask`,
 
 - So mô hình bằng **macro-F1 test ± std**; chênh lệch nhỏ hơn khoảng 1 std thì nói "tương đương".
 - Nói về khả năng **tổng quát hoá** bằng **external**.
-- So `svm_color` / `svm_hog` / `svm_hog_color` / `svm_full_plus` để nói **mỗi loại đặc trưng đóng góp bao nhiêu**.
+- So `svm_color` / `svm_hog` / `svm_hog_color` để nói **mỗi loại đặc trưng đóng góp bao nhiêu**.
 - So SVM tốt nhất với ResNet18 để nói **đặc trưng thủ công vs học sâu**, kèm Grad-CAM.
 
 ---
@@ -637,12 +650,12 @@ Output: `results.csv` (`config = <mask|nomask>_seed<n>`, thêm cột `use_mask`,
 
 | Thay đổi | Ở đâu | Phải chạy lại |
 |---|---|---|
-| Ngưỡng trùng / nhóm, tỉ lệ chia, kích thước ảnh, mask, seed chia tập | `preprocessing` | `preprocessing` → tạo phiên bản Dataset mới → **cả 5 mô hình** → `compare` |
+| Ngưỡng trùng / nhóm, tỉ lệ chia, kích thước ảnh, mask, seed chia tập | `preprocessing` | `preprocessing` → tạo phiên bản Dataset mới → **cả 4 mô hình** → `compare` |
 | Đặc trưng (bins, tham số HOG, thống kê) | Notebook SVM đó | Notebook đó → `compare` |
 | Lưới C, `MAX_ITER` | Notebook SVM đó | Notebook đó → `compare` |
 | Epoch, LR, seed, tăng cường | `resnet18` | `resnet18` → `compare` |
-| Chỉ dùng có mask (hoặc không mask) | `USE_MASK` ở mục *Tham số* của **cả 5 notebook mô hình** | Cả 5 → `compare` (không cần chạy lại `preprocessing`) |
-| Hàm dùng chung (độ đo, định dạng `results.csv`) | **Cả 5 notebook mô hình** (+ `compare` nếu sửa `summary_table` / `plot_confusion`) | Cả 5 → `compare` |
+| Chỉ dùng có mask (hoặc không mask) | `USE_MASK` ở mục *Tham số* của **cả 4 notebook mô hình** | Cả 4 → `compare` (không cần chạy lại `preprocessing`) |
+| Hàm dùng chung (độ đo, định dạng `results.csv`) | **Cả 4 notebook mô hình** (+ `compare` nếu sửa `summary_table` / `plot_confusion`) | Cả 4 → `compare` |
 
 Sau khi chạy lại `preprocessing`, kiểm tra lại các bảng ở 3.4 **trước** khi chạy mô hình.
 
@@ -689,7 +702,7 @@ hình dạng / kết cấu **một mình** được bao nhiêu, và ghép thêm 
 | Kiểm định ngoài (external) | Đánh giá trên dataset mô hình không hề thấy khi train |
 | Bootstrap | Lấy mẫu lại có hoàn lại để ước lượng độ dao động của một con số |
 | Macro | Trung bình đều các lớp |
-| dHash | Mã 256 bit tóm tắt bố cục sáng tối của ảnh; ảnh giống nhau có mã gần nhau |
+| pHash, dHash, aHash | Hash cảm nhận: mã ngắn tóm tắt bố cục sáng tối của ảnh; ảnh giống nhau có mã gần nhau. pHash dùng DCT (đang dùng), dHash so pixel kề nhau, aHash so với độ sáng trung bình |
 | Khoảng cách Hamming | Số bit khác nhau giữa 2 mã |
 | Otsu | Thuật toán tự chọn ngưỡng tách histogram thành 2 nhóm, sao cho phương sai giữa 2 nhóm lớn nhất (Otsu, 1979) |
 | HSV | Không gian màu: H (sắc độ), S (độ bão hoà), V (độ sáng) |
@@ -715,7 +728,7 @@ mặc định. Cột **Loại** dùng khi viết báo cáo:
 
 ### 10.1. Kích thước ảnh: preprocessing lưu 224 × 224, SVM thu về 128 × 128, ResNet giữ 224 × 224
 
-`preprocessing` lưu **một bộ** ảnh 224 × 224 + mask cho cả 5 mô hình. Không notebook nào đọc lại ảnh gốc, nên đổi
+`preprocessing` lưu **một bộ** ảnh 224 × 224 + mask cho cả 4 mô hình. Không notebook nào đọc lại ảnh gốc, nên đổi
 mô hình hay chế độ mask không cần chạy lại preprocessing. Mỗi phương pháp tự đưa ảnh về kích thước của nó khi đọc:
 
 | Notebook | Ảnh đưa vào đặc trưng / mạng | Ghi chú |
@@ -723,10 +736,9 @@ mô hình hay chế độ mask không cần chạy lại preprocessing. Mỗi ph
 | `svm_color` | 224 → **128 × 128** (HSV) | Histogram chia cho tổng số pixel nên gần như không đổi khi thu nhỏ |
 | `svm_hog` | 224 → **128 × 128** xám | HOG cần mọi ảnh cùng kích thước để có 1764 chiều |
 | `svm_hog_color` | 224 → **128 × 128** (HOG xám, HSV) | |
-| `svm_full_plus` | 224 → **128 × 128** (HOG, `hog_stats` xám; HSV, `hsv_stats`) | |
 | `resnet18` | 224 × 224 RGB | Kích thước ResNet18 được huấn luyện trên ImageNet |
 
-4 notebook SVM thu về 128 × 128 bằng `read_small` (`SVM_SIZE`): ảnh `INTER_AREA`, mask `INTER_NEAREST` (vẫn chỉ 0 / 1).
+3 notebook SVM thu về 128 × 128 bằng `read_small` (`SVM_SIZE`): ảnh `INTER_AREA`, mask `INTER_NEAREST` (vẫn chỉ 0 / 1).
 Mọi khối đặc trưng SVM vì vậy tính trên **cùng một ảnh**, các SVM so với nhau công bằng.
 
 Vì sao preprocessing lưu 224: (1) đúng kích thước vào của ResNet18 / ImageNet; (2) mọi ảnh cùng tỉ lệ nên đặc trưng phụ thuộc
@@ -740,8 +752,9 @@ Pad vuông bằng lặp pixel biên trước khi resize nên quả không bị m
 |---|---|---|---|---|
 | `IMAGE_SIZE` | 224 | — | Chuẩn | Kích thước vào của ResNet18 (ImageNet); xem 10.1 |
 | Resize | `INTER_AREA` sau khi pad vuông (`BORDER_REPLICATE`) | — | Chuẩn | `INTER_AREA` là cách thu nhỏ ít răng cưa nhất của OpenCV; pad lặp biên không tạo cạnh giả, không méo quả |
-| `DUP_THR` | 6 bit (/ 256) | — | Tự chọn | dHash khác ≤ 6 bit và cùng nhãn → coi là bản sao, giữ 1 ảnh |
-| `GROUP_THR` | 16 bit (/ 256) | — | Tự chọn | Rộng hơn `DUP_THR` để gom cả ảnh chụp lại cùng quả vào 1 nhóm (cùng 1 tập), tránh rò rỉ; `check_no_leakage` kiểm tra lại |
+| Hàm hash | pHash 256 bit | — | Dò | Tách bản sao / ảnh khác tốt nhất trong 6 hash đã so (`eda.ipynb` mục 10; 3.2 bước 2) |
+| `DUP_THR` | 10 bit (/ 256) | — | Dò | pHash khác ≤ 10 bit và cùng nhãn → bản sao; chọn theo phân bố khoảng cách ở `eda.ipynb` mục 10 |
+| `GROUP_THR` | 24 bit (/ 256) | — | Dò | Rộng hơn `DUP_THR` để gom cả ảnh chụp lại cùng quả vào 1 nhóm (cùng 1 tập), vẫn cách xa vùng ảnh khác nhau (≥ ~15 %); `check_no_leakage` và `threshold_sweep.csv` kiểm tra lại |
 | `SPLIT_RATIO` | 70 / 15 / 15 % | — | Chuẩn | Tỉ lệ phổ biến; val và test đủ lớn để std bootstrap nhỏ (xem 2.3) |
 | `EXTERNAL_DATASET` | BananaImageBD | — | Tự chọn | Dataset khác nhất (chụp điện thoại, nền khác) → kiểm tra tổng quát hoá |
 | CV trên train | 5 fold theo nhóm (`StratifiedGroupKFold`) | `n_splits=5` | Chuẩn | 5 fold là mặc định của scikit-learn; theo nhóm để không rò rỉ |
@@ -752,9 +765,9 @@ Pad vuông bằng lặp pixel biên trước khi resize nên quả không bị m
 | Mask: thành phần liên thông | Giữ vùng ≥ 10 % vùng lớn nhất | — | Tự chọn | Bỏ mảnh vụn, vẫn giữ được nhiều quả trong 1 ảnh |
 | Mask: diện tích hợp lệ | 2–95 % ảnh | — | Tự chọn | Ngoài khoảng này coi là Otsu thất bại, dùng cả ảnh (`mask_failed`) |
 
-### 10.3. Bốn notebook SVM
+### 10.3. Ba notebook SVM
 
-**Dùng chung cho cả 4 notebook:**
+**Dùng chung cho cả 3 notebook:**
 
 | Tham số | Giá trị | Mặc định | Loại | Lý do |
 |---|---|---|---|---|
@@ -762,12 +775,12 @@ Pad vuông bằng lặp pixel biên trước khi resize nên quả không bị m
 | `SVM_SIZE` | 128 × 128 (ảnh `INTER_AREA`, mask `INTER_NEAREST`) | — | Tự chọn | Mọi đặc trưng SVM dùng chung 1 kích thước; HOG cần kích thước cố định; 128 đủ thấy đốm, vết nhăn mà vẫn nhanh (10.1) |
 | `SCHEMES` | `mixed`, `external` | — | Chuẩn | Test cùng miền và kiểm định ngoài (2.4) |
 | Chuẩn hoá đặc trưng | `StandardScaler()` | mặc định | Chuẩn | SVM nhạy với thang đo; đưa mỗi chiều về mean 0, std 1 |
-| Bộ phân loại | `LinearSVC` (liblinear) | — | Chuẩn | SVM tuyến tính, nhanh hơn `SVC(kernel="linear")` nhiều lần (4.5) |
+| Bộ phân loại | `LinearSVC` (liblinear) | — | Chuẩn | SVM tuyến tính, nhanh hơn `SVC(kernel="linear")` nhiều lần (4.4) |
 | `loss` | `hinge` | `squared_hinge` | Chuẩn | Hinge loss là SVM soft-margin chuẩn (Cortes & Vapnik, 1995) |
 | `dual` | `True` | `"auto"` | Chuẩn | liblinear bắt buộc giải dạng đối ngẫu khi dùng hinge loss |
 | `C` | Dò trong `PARAM_GRID` = {0.0001, 0.001, 0.01, 0.1, 1} | 1.0 | Dò | Không biết trước; lưới log 10. Không có C ≥ 10 vì hội tụ rất chậm và thường không tốt hơn |
 | `class_weight` | `"balanced"` | `None` | Chuẩn | Các lớp không đều; lớp ít ảnh bị phạt nặng hơn khi sai |
-| `multi_class` | `"ovr"` | `"ovr"` | Chuẩn | Mặc định; 4 lớp → 4 siêu phẳng (4.5) |
+| `multi_class` | `"ovr"` | `"ovr"` | Chuẩn | Mặc định; 4 lớp → 4 siêu phẳng (4.4) |
 | `MAX_ITER` | 10 000 | 1000 | Tự chọn | 1000 thường chưa hội tụ với vài nghìn chiều; cột `converged` báo nếu vẫn chưa đủ |
 | GridSearchCV `cv` | 5 fold theo nhóm có sẵn trong manifest (`PredefinedSplit`) | 5 fold không theo nhóm | Chuẩn | Fold theo nhóm để ảnh gần trùng không vừa ở fold train vừa ở fold chấm |
 | GridSearchCV `scoring` | macro-F1 | accuracy | Chuẩn | Các lớp lệch nhau; macro-F1 tính mỗi lớp nặng như nhau (2.5) |
@@ -779,17 +792,14 @@ Pad vuông bằng lặp pixel biên trước khi resize nên quả không bị m
 
 | Tham số | Giá trị | Mặc định | Loại | Notebook | Lý do |
 |---|---|---|---|---|---|
-| `HSV_BINS` | 12 → 12³ = 1728 chiều | — | Tự chọn | `svm_color`, `svm_hog_color`, `svm_full_plus` | 8 (512 chiều) thô; 16 (4096 chiều) thưa, cần nhiều ảnh hơn. 12 ở giữa |
+| `HSV_BINS` | 12 → 12³ = 1728 chiều | — | Tự chọn | `svm_color`, `svm_hog_color` | 8 (512 chiều) thô; 16 (4096 chiều) thưa, cần nhiều ảnh hơn. 12 ở giữa |
 | HSV | `COLOR_RGB2HSV_FULL`, 3 kênh thang 0..255 | — | Chuẩn | như trên | H đủ 256 mức thay vì 0..179 của `COLOR_RGB2HSV` |
-| `ORIENTATIONS` | 9 (0–180°) | 9 | Chuẩn | như trên | Giá trị của Dalal & Triggs (2005) |
+| `ORIENTATIONS` | 9 (0–180°) | 9 | Chuẩn | `svm_hog`, `svm_hog_color` | Giá trị của Dalal & Triggs (2005) |
 | `PIXELS_PER_CELL` | 16 × 16 | 8 × 8 | Tự chọn | như trên | Với ảnh 128, cell 8 cho ~8100 chiều, quá nhiều so với vài nghìn ảnh; cell 16 cho 1764 chiều |
 | `CELLS_PER_BLOCK` | 2 × 2 | 3 × 3 | Chuẩn | như trên | Cấu hình tốt nhất trong Dalal & Triggs (2005) |
 | `block_norm` | L2-Hys | L2-Hys | Chuẩn | như trên | Như bài báo gốc |
 | Nền khi có mask (HOG) | tô trắng | — | Tự chọn | như trên | Nền trắng đồng nhất → HOG không bắt cạnh vật thể ở nền |
-| `BlockWeights` | nhân khối b với √(D / (k · d_b)) | — | Tự chọn | `svm_hog_color`, `svm_full_plus` | Mỗi khối đặc trưng đóng góp ngang nhau, khối ít chiều không bị lấn át (4.5) |
-| `hsv_stats` | 6 thống kê × 3 kênh, histogram 256 mức | — | Chuẩn | `svm_full_plus` | Mô-men thống kê của histogram (Gonzalez & Woods, 2018) |
-| `EDGE_THRESHOLD` | 32 (thang 0–255) | — | Tự chọn | `svm_full_plus` | Ngưỡng coi 1 pixel là cạnh, cho mật độ cạnh (đốm trên vỏ quá chín) |
-| `ERODE_ITERATIONS` | 3 pixel | — | Tự chọn | `svm_full_plus` | Bỏ viền quả, nơi nền tô trắng tạo cạnh giả |
+| `BlockWeights` | nhân khối b với √(D / (k · d_b)) | — | Tự chọn | `svm_hog_color` | 2 khối đặc trưng đóng góp ngang nhau, khối ít chiều không bị lấn át (4.4) |
 
 ### 10.4. `resnet18`
 

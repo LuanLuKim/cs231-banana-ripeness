@@ -29,7 +29,7 @@ HOG mô tả **hình dạng và kết cấu** (viền quả, đốm, vết nhăn
 
 ## Huấn luyện
 
-Giống nhau ở cả 4 notebook SVM, xem mục *Nhánh SVM* trong [`README.md`](../../README.md) gốc: SVM tuyến tính
+Giống nhau ở cả 3 notebook SVM, xem mục *Nhánh SVM* trong [`README.md`](../../README.md) gốc: SVM tuyến tính
 (`LinearSVC`, hinge loss), `GridSearchCV` chọn `C ∈ {0.0001, 0.001, 0.01, 0.1, 1}` trên 5 fold theo nhóm,
 cân bằng khối khi ghép nhiều khối đặc trưng. Mỗi notebook train **cả có mask và không mask** và in bảng so sánh.
 
