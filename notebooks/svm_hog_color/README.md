@@ -18,7 +18,8 @@ HOG 1764 ‖ histogram HSV 1728 = 3492 chiều ──► StandardScaler ──�
 
 ### HOG trên ảnh xám (`hog`, 1764 chiều; Dalal & Triggs, 2005)
 
-1. Tô trắng nền ngoài mask (nếu dùng mask), resize ảnh về 128×128, đổi sang **ảnh xám**
+1. Ảnh 224×224 thu về 128×128 khi đọc (`SVM_SIZE`, dùng chung mọi đặc trưng SVM); tô trắng nền ngoài mask
+   (nếu dùng mask), đổi sang **ảnh xám**
    (`cv2.COLOR_RGB2GRAY`: Y = 0.299 R + 0.587 G + 0.114 B).
 2. Gradient (độ lớn, hướng) tại mỗi pixel; cell 16×16 → lưới 8×8 cell, mỗi cell histogram 9 hướng (0–180°).
 3. Block 2×2 cell, chuẩn hoá L2-Hys; 7×7 block chồng nhau → 7 × 7 × 4 × 9 = **1764 chiều**.

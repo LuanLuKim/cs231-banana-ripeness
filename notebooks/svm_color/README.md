@@ -3,7 +3,7 @@
 Phân loại 4 mức độ chín chỉ dựa vào **màu vỏ chuối**.
 
 ```
-ảnh 224×224 + mask Otsu ──► HSV ──► histogram 3D 1728 chiều ──► StandardScaler ──► SVM tuyến tính ──► nhãn
+ảnh 224×224 ──► 128×128 (+ mask Otsu) ──► HSV ──► histogram 3D 1728 chiều ──► StandardScaler ──► SVM tuyến tính ──► nhãn
 ```
 
 ## Chạy

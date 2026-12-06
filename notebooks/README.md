@@ -335,6 +335,10 @@ Cả 4 notebook có **cùng bố cục và cùng cách huấn luyện**, chỉ k
 Bố cục: 1. Tham số → 2. Hàm dùng chung → 3. Đọc dữ liệu → 4. Đặc trưng → 5. Huấn luyện → 6. Kết quả →
 7. Cấu hình tốt nhất (theo val) → 8. Xem ảnh test bị nhầm.
 
+**Kích thước ảnh của mọi notebook SVM:** ảnh và mask 224 × 224 của `preprocessing` được thu về **128 × 128**
+(`SVM_SIZE`) ngay khi đọc (`read_small`: ảnh `INTER_AREA`, mask `INTER_NEAREST`). Mọi khối đặc trưng (HSV, HOG,
+thống kê) dùng chung ảnh 128 này, nên 4 notebook SVM so được với nhau trên cùng một đầu vào (xem 10.1).
+
 ### 4.2. Đặc trưng màu: histogram 3D HSV (`svm_color`, `svm_hog_color`, `svm_full_plus`)
 
 - **Vì sao HSV, không phải RGB:** độ chín thể hiện chủ yếu ở **sắc độ** (xanh → vàng → nâu). HSV tách sắc độ (H) khỏi
@@ -353,7 +357,7 @@ Bố cục: 1. Tham số → 2. Hàm dùng chung → 3. Đọc dữ liệu → 4
 
 HOG (Dalal & Triggs, 2005) mô tả ảnh bằng **hướng của các cạnh** trong từng ô nhỏ:
 
-1. Tô trắng nền ngoài mask (nếu dùng mask), resize về 128 × 128.
+1. Ảnh đã là 128 × 128 (`SVM_SIZE`); tô trắng nền ngoài mask (nếu dùng mask).
 2. Tính gradient (độ lớn, hướng) ở mỗi pixel.
 3. Chia ảnh thành cell 16 × 16 → lưới 8 × 8 cell. Mỗi cell lập histogram 9 hướng (0–180°), mỗi pixel góp phiếu bằng
    độ lớn gradient.
@@ -363,14 +367,14 @@ HOG (Dalal & Triggs, 2005) mô tả ảnh bằng **hướng của các cạnh** 
 - **HOG chỉ tính trên ảnh xám**, đúng với HOG trong môn học: `cv2.cvtColor(..., COLOR_RGB2GRAY)`,
   Y = 0.299 R + 0.587 G + 0.114 B (ITU-R BT.601). `hog_stats` của `svm_full_plus` (4.4) cũng dùng ảnh xám.
   Thông tin màu do khối HSV đảm nhận (`svm_hog_color`, `svm_full_plus`).
-- **Vì sao resize 128:** HOG phụ thuộc vị trí cell, nên mọi ảnh phải cùng kích thước. 128 đủ thấy đốm và vết nhăn mà
+- **Vì sao 128:** HOG phụ thuộc vị trí cell, nên mọi ảnh phải cùng kích thước. 128 đủ thấy đốm và vết nhăn mà
   vẫn nhanh.
 - **Lưu ý:** HOG gần như **không mang thông tin màu**, nên một mình HOG khó phân biệt Unripe (xanh) với Ripe (vàng)
   khi hình dạng giống nhau. Điểm `svm_hog` thấp hơn `svm_color` là chuyện bình thường. Nó cho thấy màu là thông tin chính.
 
 | Tham số | Giá trị | Nếu đổi |
 |---|---|---|
-| `HOG_SIZE` | 128 | Lớn hơn → thêm chi tiết, số chiều tăng theo bình phương |
+| `SVM_SIZE` | 128 | Kích thước ảnh của **mọi** đặc trưng SVM. Lớn hơn → HOG thêm chi tiết, số chiều HOG tăng theo bình phương |
 | `PIXELS_PER_CELL` | 16 | 8 → 15 × 15 block → 8100 chiều, chi tiết hơn nhưng nhạy với vị trí quả. 32 → rất thô |
 | `ORIENTATIONS` | 9 | Số bin hướng; 9 là giá trị của bài báo gốc |
 | `CELLS_PER_BLOCK` | 2 | Vùng chuẩn hoá; 2 × 2 là chuẩn |
@@ -667,22 +671,25 @@ mặc định. Cột **Loại** dùng khi viết báo cáo:
 - **Tự chọn**: đặt theo kinh nghiệm / chi phí tính toán, **chưa dò kỹ**. Nên ghi là "chưa tối ưu" trong báo cáo; nếu
   có thời gian, ưu tiên dò `PIXELS_PER_CELL`, `HSV_BINS`, `LR`.
 
-### 10.1. Kích thước ảnh: mọi notebook dùng chung ảnh 224 × 224
+### 10.1. Kích thước ảnh: preprocessing lưu 224 × 224, SVM thu về 128 × 128, ResNet giữ 224 × 224
 
 `preprocessing` lưu **một bộ** ảnh 224 × 224 + mask cho cả 5 mô hình. Không notebook nào đọc lại ảnh gốc, nên đổi
-mô hình hay chế độ mask không cần chạy lại preprocessing.
+mô hình hay chế độ mask không cần chạy lại preprocessing. Mỗi phương pháp tự đưa ảnh về kích thước của nó khi đọc:
 
 | Notebook | Ảnh đưa vào đặc trưng / mạng | Ghi chú |
 |---|---|---|
-| `svm_color` | 224 × 224 (HSV) | Histogram chia cho tổng số pixel nên không phụ thuộc kích thước |
-| `svm_hog` | 224 → **128 × 128** xám (`HOG_SIZE`) | Thu nhỏ ngay trong notebook để HOG có 1764 chiều |
-| `svm_hog_color` | HOG: 128 × 128 xám; HSV: 224 × 224 | |
-| `svm_full_plus` | HOG, `hog_stats`: 128 × 128 xám; HSV, `hsv_stats`: 224 × 224 | |
+| `svm_color` | 224 → **128 × 128** (HSV) | Histogram chia cho tổng số pixel nên gần như không đổi khi thu nhỏ |
+| `svm_hog` | 224 → **128 × 128** xám | HOG cần mọi ảnh cùng kích thước để có 1764 chiều |
+| `svm_hog_color` | 224 → **128 × 128** (HOG xám, HSV) | |
+| `svm_full_plus` | 224 → **128 × 128** (HOG, `hog_stats` xám; HSV, `hsv_stats`) | |
 | `resnet18` | 224 × 224 RGB | Kích thước ResNet18 được huấn luyện trên ImageNet |
 
-Vì sao 224 cho tất cả: (1) đúng kích thước vào của ResNet18 / ImageNet; (2) mọi ảnh cùng tỉ lệ nên đặc trưng phụ thuộc
+4 notebook SVM thu về 128 × 128 bằng `read_small` (`SVM_SIZE`): ảnh `INTER_AREA`, mask `INTER_NEAREST` (vẫn chỉ 0 / 1).
+Mọi khối đặc trưng SVM vì vậy tính trên **cùng một ảnh**, các SVM so với nhau công bằng.
+
+Vì sao preprocessing lưu 224: (1) đúng kích thước vào của ResNet18 / ImageNet; (2) mọi ảnh cùng tỉ lệ nên đặc trưng phụ thuộc
 độ phân giải (độ lớn gradient, mật độ cạnh) so sánh được giữa các dataset, mô hình không học được "ảnh to = dataset X";
-(3) với SVM, 224 không làm mất thông tin cần thiết: histogram màu gần như không đổi, còn HOG vốn thu nhỏ tiếp về 128.
+(3) lưu 1 bộ lớn nhất cần dùng; SVM thu nhỏ từ 224 xuống 128 nhanh và không cần chạy lại preprocessing.
 Pad vuông bằng lặp pixel biên trước khi resize nên quả không bị méo.
 
 ### 10.2. `preprocessing`
@@ -710,6 +717,7 @@ Pad vuông bằng lặp pixel biên trước khi resize nên quả không bị m
 | Tham số | Giá trị | Mặc định | Loại | Lý do |
 |---|---|---|---|---|
 | `USE_MASK` | `[True, False]` | — | Dò | Train cả 2 chế độ để đo tác dụng của tách nền (2.7) |
+| `SVM_SIZE` | 128 × 128 (ảnh `INTER_AREA`, mask `INTER_NEAREST`) | — | Tự chọn | Mọi đặc trưng SVM dùng chung 1 kích thước; HOG cần kích thước cố định; 128 đủ thấy đốm, vết nhăn mà vẫn nhanh (10.1) |
 | `SCHEMES` | `mixed`, `external` | — | Chuẩn | Test cùng miền và kiểm định ngoài (2.4) |
 | Chuẩn hoá đặc trưng | `StandardScaler()` | mặc định | Chuẩn | SVM nhạy với thang đo; đưa mỗi chiều về mean 0, std 1 |
 | Bộ phân loại | `LinearSVC` (liblinear) | — | Chuẩn | SVM tuyến tính, nhanh hơn `SVC(kernel="linear")` nhiều lần (4.5) |
@@ -731,7 +739,6 @@ Pad vuông bằng lặp pixel biên trước khi resize nên quả không bị m
 |---|---|---|---|---|---|
 | `HSV_BINS` | 12 → 12³ = 1728 chiều | — | Tự chọn | `svm_color`, `svm_hog_color`, `svm_full_plus` | 8 (512 chiều) thô; 16 (4096 chiều) thưa, cần nhiều ảnh hơn. 12 ở giữa |
 | HSV | `COLOR_RGB2HSV_FULL`, 3 kênh thang 0..255 | — | Chuẩn | như trên | H đủ 256 mức thay vì 0..179 của `COLOR_RGB2HSV` |
-| `HOG_SIZE` | 128 × 128, ảnh xám | — | Tự chọn | `svm_hog`, `svm_hog_color`, `svm_full_plus` | Mọi ảnh cùng kích thước → vector cùng số chiều; 128 đủ thấy đốm, vết nhăn mà vẫn nhanh |
 | `ORIENTATIONS` | 9 (0–180°) | 9 | Chuẩn | như trên | Giá trị của Dalal & Triggs (2005) |
 | `PIXELS_PER_CELL` | 16 × 16 | 8 × 8 | Tự chọn | như trên | Với ảnh 128, cell 8 cho ~8100 chiều, quá nhiều so với vài nghìn ảnh; cell 16 cho 1764 chiều |
 | `CELLS_PER_BLOCK` | 2 × 2 | 3 × 3 | Chuẩn | như trên | Cấu hình tốt nhất trong Dalal & Triggs (2005) |
