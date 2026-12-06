@@ -523,7 +523,7 @@ Chỉnh khác mặc định:
 | `class_weight` | `None` | `"balanced"` | Lớn: không có thì lớp ít ảnh bị bỏ qua |
 | GridSearchCV `scoring` | accuracy | `"f1_macro"` | Vừa: quyết định C nào được chọn |
 | GridSearchCV `cv` | 5 fold thường | 5 fold **theo nhóm** (`PredefinedSplit`) | Vừa: ảnh gần trùng không vừa ở fold train vừa ở fold chấm |
-| `max_iter` | 1000 | 10 000 | Chỉ để bộ giải kịp hội tụ, không đổi mô hình |
+| `max_iter` | 1000 | 10⁶ | Chỉ để bộ giải kịp hội tụ, không đổi mô hình |
 | `random_state`, `n_jobs` | `None` | 42, -1 | Chạy lại ra cùng kết quả; nhanh hơn |
 
 `svm_hog_color` có thêm bước **`BlockWeights`** (nhóm tự viết, scikit-learn không có) để 2 khối đặc trưng đóng góp
@@ -544,7 +544,7 @@ mặc định. `loss` và `dual` giữ mặc định của scikit-learn.
 | Tham số | Giá trị | Ý nghĩa | Nếu đổi |
 |---|---|---|---|
 | `PARAM_GRID` | `C ∈ {0.0001, 0.001, 0.01, 0.1, 1}` | C nhỏ: margin rộng, chấp nhận nhiều điểm sai (mô hình "mềm", ít overfit). C lớn: cố phân đúng mọi ảnh train (dễ overfit) | Thêm C ≥ 10: hội tụ rất chậm, thường không tốt hơn. Nếu `best_at_edge = True` thì nên mở rộng lưới về phía mép đó |
-| `MAX_ITER` | 10 000 | Số vòng lặp tối đa của liblinear | Chạm ngưỡng → `converged = False`, nghiệm có thể chưa tối ưu; tăng lên hoặc giảm C |
+| `MAX_ITER` | 1e6 (truyền vào `LinearSVC` dạng `int(MAX_ITER)`) | Số vòng lặp tối đa của liblinear | Chạm ngưỡng → `converged = False`, nghiệm có thể chưa tối ưu; tăng lên hoặc giảm C |
 | `N_JOBS` | -1 | Dùng mọi lõi CPU | |
 | `SEED` | 42 | Cố định ngẫu nhiên | |
 
@@ -827,7 +827,7 @@ Pad vuông bằng lặp pixel biên trước khi resize nên quả không bị m
 | `C` | Dò trong `PARAM_GRID` = {0.0001, 0.001, 0.01, 0.1, 1} | 1.0 | Dò | Không biết trước; lưới log 10. Không có C ≥ 10 vì hội tụ rất chậm và thường không tốt hơn |
 | `class_weight` | `"balanced"` | `None` | Chuẩn | Các lớp không đều; lớp ít ảnh bị phạt nặng hơn khi sai |
 | `multi_class` | `"ovr"` | `"ovr"` | Chuẩn | Mặc định; 4 lớp → 4 siêu phẳng (4.4) |
-| `MAX_ITER` | 10 000 | 1000 | Tự chọn | 1000 thường chưa hội tụ với vài nghìn chiều; cột `converged` báo nếu vẫn chưa đủ |
+| `MAX_ITER` | 1e6 | 1000 | Tự chọn | Đặt rất lớn để bộ giải chạy đến khi hội tụ theo `tol`; cột `converged` báo nếu vẫn chưa đủ |
 | GridSearchCV `cv` | 5 fold theo nhóm có sẵn trong manifest (`PredefinedSplit`) | 5 fold không theo nhóm | Chuẩn | Fold theo nhóm để ảnh gần trùng không vừa ở fold train vừa ở fold chấm |
 | GridSearchCV `scoring` | macro-F1 | accuracy | Chuẩn | Các lớp lệch nhau; macro-F1 tính mỗi lớp nặng như nhau (2.5) |
 | `N_JOBS` | -1 | `None` (1 lõi) | — | Dùng mọi lõi CPU, chỉ ảnh hưởng tốc độ |
