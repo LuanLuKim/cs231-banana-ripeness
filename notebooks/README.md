@@ -463,6 +463,48 @@ quả gần nhau. (Lưu ý: `SVC(decision_function_shape="ovr")` chỉ đổi **
 Trích dẫn: Cortes & Vapnik (1995) [5]; Fan et al. (2008) [18]; Chang & Lin (2011) [19]; Hsieh et al. (2008) [20];
 so sánh các cách ghép nhiều lớp: Hsu & Lin (2002) [21]. Danh sách đầy đủ ở `README.md` gốc.
 
+**Cấu hình SVM: phần nào giữ mặc định, phần nào chỉnh**
+
+Mô hình là SVM tuyến tính chuẩn của scikit-learn: các tham số thuộc **cấu trúc** mô hình giữ mặc định, còn các tham số
+**ảnh hưởng nhiều đến kết quả** đều được chỉnh. Cùng một cấu hình cho cả 4 notebook SVM.
+
+Giữ mặc định:
+
+| Tham số | Giá trị mặc định | Ý nghĩa |
+|---|---|---|
+| `StandardScaler()` | mean 0, std 1 | Chuẩn hoá đặc trưng (tính trên train) |
+| `penalty` | `"l2"` | Phạt ½‖w‖², SVM chuẩn |
+| `multi_class` | `"ovr"` | One-vs-rest, 4 siêu phẳng |
+| `fit_intercept`, `intercept_scaling` | `True`, 1 | Có hệ số b |
+| `tol` | 1e-4 | Ngưỡng dừng của bộ giải |
+| GridSearchCV `refit` | `True` | Sau khi chọn C, fit lại trên toàn bộ train |
+
+Chỉnh khác mặc định:
+
+| Tham số | Mặc định | Nhóm dùng | Mức ảnh hưởng |
+|---|---|---|---|
+| `C` | 1.0 | **Dò** trong {0.0001, 0.001, 0.01, 0.1, 1} | **Lớn nhất**: quyết định độ rộng margin và mức overfit |
+| `class_weight` | `None` | `"balanced"` | Lớn: không có thì lớp ít ảnh bị bỏ qua |
+| `loss` | `"squared_hinge"` | `"hinge"` | Vừa: đúng SVM chuẩn (Cortes & Vapnik, 1995) |
+| GridSearchCV `scoring` | accuracy | `"f1_macro"` | Vừa: quyết định C nào được chọn |
+| GridSearchCV `cv` | 5 fold thường | 5 fold **theo nhóm** (`PredefinedSplit`) | Vừa: ảnh gần trùng không vừa ở fold train vừa ở fold chấm |
+| `max_iter` | 1000 | 10 000 | Chỉ để bộ giải kịp hội tụ, không đổi mô hình |
+| `dual` | `"auto"` | `True` | Bắt buộc khi dùng hinge loss, không đổi mô hình |
+| `random_state`, `n_jobs` | `None` | 42, -1 | Chạy lại ra cùng kết quả; nhanh hơn |
+
+`svm_hog_color` và `svm_full_plus` có thêm bước **`BlockWeights`** (nhóm tự viết, scikit-learn không có) để các khối
+đặc trưng đóng góp ngang nhau.
+
+**Đoạn mô tả dùng cho báo cáo:**
+
+> SVM tuyến tính (soft-margin, hinge loss, chuẩn L2, one-vs-rest), cài đặt bằng `LinearSVC` của scikit-learn.
+> Tham số `C` được chọn bằng tìm kiếm lưới với 5-fold cross-validation theo nhóm trên tập train, tiêu chí macro-F1.
+> Dùng trọng số lớp cân bằng (`class_weight="balanced"`). Đặc trưng được chuẩn hoá bằng `StandardScaler`.
+> Các tham số còn lại giữ mặc định của thư viện.
+
+Không nên viết chung chung là "dùng mặc định": `C`, `class_weight` và `loss` là 3 lựa chọn chính của mô hình và cả 3
+đều khác mặc định.
+
 **Chọn `C` bằng `GridSearchCV`:**
 
 | Tham số | Giá trị | Ý nghĩa | Nếu đổi |
