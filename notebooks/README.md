@@ -15,6 +15,7 @@ Mục lục
 7. [Muốn thay đổi thì phải chạy lại gì](#7-muốn-thay-đổi-thì-phải-chạy-lại-gì)
 8. [Câu hỏi thường gặp](#8-câu-hỏi-thường-gặp)
 9. [Thuật ngữ](#9-thuật-ngữ)
+10. [Bảng tổng hợp tham số và lý do chọn](#10-bảng-tổng-hợp-tham-số-và-lý-do-chọn) (cho báo cáo)
 
 ---
 
@@ -359,10 +360,9 @@ HOG (Dalal & Triggs, 2005) mô tả ảnh bằng **hướng của các cạnh** 
 4. Gộp 2 × 2 cell thành 1 block, chuẩn hoá L2-Hys (bớt ảnh hưởng của độ sáng / tương phản).
    Có 7 × 7 block chồng nhau → 7 × 7 × 4 × 9 = **1764 chiều**.
 
-- **HOG chỉ tính trên ảnh xám** (`HOG_MODES = ["gray"]`), đúng với HOG trong môn học: `cv2.cvtColor(..., COLOR_RGB2GRAY)`,
+- **HOG chỉ tính trên ảnh xám**, đúng với HOG trong môn học: `cv2.cvtColor(..., COLOR_RGB2GRAY)`,
   Y = 0.299 R + 0.587 G + 0.114 B (ITU-R BT.601). `hog_stats` của `svm_full_plus` (4.4) cũng dùng ảnh xám.
-  Code vẫn giữ tuỳ chọn `rgb` (tại mỗi pixel lấy gradient của kênh màu mạnh nhất, `channel_axis=-1`, cách Dalal & Triggs
-  làm với ảnh màu) nhưng mặc định không chạy. Thông tin màu do khối HSV đảm nhận (`svm_hog_color`, `svm_full_plus`).
+  Thông tin màu do khối HSV đảm nhận (`svm_hog_color`, `svm_full_plus`).
 - **Vì sao resize 128:** HOG phụ thuộc vị trí cell, nên mọi ảnh phải cùng kích thước. 128 đủ thấy đốm và vết nhăn mà
   vẫn nhanh.
 - **Lưu ý:** HOG gần như **không mang thông tin màu**, nên một mình HOG khó phân biệt Unripe (xanh) với Ripe (vàng)
@@ -374,7 +374,6 @@ HOG (Dalal & Triggs, 2005) mô tả ảnh bằng **hướng của các cạnh** 
 | `PIXELS_PER_CELL` | 16 | 8 → 15 × 15 block → 8100 chiều, chi tiết hơn nhưng nhạy với vị trí quả. 32 → rất thô |
 | `ORIENTATIONS` | 9 | Số bin hướng; 9 là giá trị của bài báo gốc |
 | `CELLS_PER_BLOCK` | 2 | Vùng chuẩn hoá; 2 × 2 là chuẩn |
-| `HOG_MODES` | `["gray"]` | Thêm `"rgb"` để thử HOG trên kênh màu mạnh nhất; số lần chạy gấp đôi |
 
 ### 4.4. Khối plus: 34 thống kê (`svm_full_plus`)
 
@@ -473,10 +472,10 @@ so sánh các cách ghép nhiều lớp: Hsu & Lin (2002) [21]. Danh sách đầ
   C có điểm trung bình cao nhất được chọn, rồi mô hình được huấn luyện lại trên **toàn bộ train**.
 - Số lần chạy: (2 cách chia) × (2 chế độ mask) = 4 lần ở mỗi notebook SVM (HOG chỉ chạy ảnh xám).
   Mỗi lần fit 5 C × 5 fold + 1 lần fit cuối.
-- Tên cấu hình: `linear_gray_<mask|nomask>` (vd. `linear_gray_mask`); `svm_color` là `linear_mask` / `linear_nomask`.
+- Tên cấu hình (cả 4 notebook SVM): `linear_<mask|nomask>` (vd. `linear_mask`).
 
 **Dòng log mỗi lần chạy**, vd.
-`mixed linear_gray_mask CV 0.812 | val 0.805 | test 0.798 | C = 0.01 | iter 63 | 12s`:
+`mixed linear_mask CV 0.812 | val 0.805 | test 0.798 | C = 0.01 | iter 63 | 12s`:
 macro-F1 CV trên train, trên val và trên test; C được chọn; số vòng lặp; thời gian. CV cao hơn hẳn val / test là dấu hiệu
 overfit hoặc val / test khác phân bố.
 
@@ -486,7 +485,7 @@ overfit hoặc val / test khác phân bố.
 
 | Cột | Ý nghĩa |
 |---|---|
-| `kernel`, `use_mask`, `hog_mode`, `n_features` | Cấu hình |
+| `kernel`, `use_mask`, `n_features` | Cấu hình |
 | `best_params` | C được chọn (JSON) |
 | `cv_f1`, `cv_f1_std` | macro-F1 trung bình và độ lệch giữa 5 fold |
 | `n_iter`, `converged` | Số vòng lặp; có hội tụ trước `MAX_ITER` không |
@@ -654,3 +653,113 @@ hình dạng / kết cấu **một mình** được bao nhiêu, và ghép thêm 
 | Fine-tune | Huấn luyện tiếp một mạng đã học sẵn trên dữ liệu mới |
 | Grad-CAM | Bản đồ vùng ảnh mà CNN dựa vào để ra quyết định |
 | Seed | Số khởi tạo bộ sinh ngẫu nhiên; cùng seed thì chạy lại ra cùng kết quả |
+
+---
+
+## 10. Bảng tổng hợp tham số và lý do chọn
+
+Mọi tham số chính nằm ở mục *Tham số* (biến viết hoa) đầu mỗi notebook. Cột **Mặc định** là giá trị mặc định của
+thư viện (scikit-learn 1.9, scikit-image 0.26, PyTorch / torchvision); "—" là tham số do nhóm đặt, thư viện không có
+mặc định. Cột **Loại** dùng khi viết báo cáo:
+
+- **Chuẩn**: theo bài báo gốc hoặc quy ước chung, không cần dò.
+- **Dò**: chọn bằng dữ liệu (CV trên train hoặc val), không nhìn test.
+- **Tự chọn**: đặt theo kinh nghiệm / chi phí tính toán, **chưa dò kỹ**. Nên ghi là "chưa tối ưu" trong báo cáo; nếu
+  có thời gian, ưu tiên dò `PIXELS_PER_CELL`, `HSV_BINS`, `LR`.
+
+### 10.1. Kích thước ảnh: mọi notebook dùng chung ảnh 224 × 224
+
+`preprocessing` lưu **một bộ** ảnh 224 × 224 + mask cho cả 5 mô hình. Không notebook nào đọc lại ảnh gốc, nên đổi
+mô hình hay chế độ mask không cần chạy lại preprocessing.
+
+| Notebook | Ảnh đưa vào đặc trưng / mạng | Ghi chú |
+|---|---|---|
+| `svm_color` | 224 × 224 (HSV) | Histogram chia cho tổng số pixel nên không phụ thuộc kích thước |
+| `svm_hog` | 224 → **128 × 128** xám (`HOG_SIZE`) | Thu nhỏ ngay trong notebook để HOG có 1764 chiều |
+| `svm_hog_color` | HOG: 128 × 128 xám; HSV: 224 × 224 | |
+| `svm_full_plus` | HOG, `hog_stats`: 128 × 128 xám; HSV, `hsv_stats`: 224 × 224 | |
+| `resnet18` | 224 × 224 RGB | Kích thước ResNet18 được huấn luyện trên ImageNet |
+
+Vì sao 224 cho tất cả: (1) đúng kích thước vào của ResNet18 / ImageNet; (2) mọi ảnh cùng tỉ lệ nên đặc trưng phụ thuộc
+độ phân giải (độ lớn gradient, mật độ cạnh) so sánh được giữa các dataset, mô hình không học được "ảnh to = dataset X";
+(3) với SVM, 224 không làm mất thông tin cần thiết: histogram màu gần như không đổi, còn HOG vốn thu nhỏ tiếp về 128.
+Pad vuông bằng lặp pixel biên trước khi resize nên quả không bị méo.
+
+### 10.2. `preprocessing`
+
+| Tham số | Giá trị | Mặc định | Loại | Lý do |
+|---|---|---|---|---|
+| `IMAGE_SIZE` | 224 | — | Chuẩn | Kích thước vào của ResNet18 (ImageNet); xem 10.1 |
+| Resize | `INTER_AREA` sau khi pad vuông (`BORDER_REPLICATE`) | — | Chuẩn | `INTER_AREA` là cách thu nhỏ ít răng cưa nhất của OpenCV; pad lặp biên không tạo cạnh giả, không méo quả |
+| `DUP_THR` | 6 bit (/ 256) | — | Tự chọn | dHash khác ≤ 6 bit và cùng nhãn → coi là bản sao, giữ 1 ảnh |
+| `GROUP_THR` | 16 bit (/ 256) | — | Tự chọn | Rộng hơn `DUP_THR` để gom cả ảnh chụp lại cùng quả vào 1 nhóm (cùng 1 tập), tránh rò rỉ; `check_no_leakage` kiểm tra lại |
+| `SPLIT_RATIO` | 70 / 15 / 15 % | — | Chuẩn | Tỉ lệ phổ biến; val và test đủ lớn để std bootstrap nhỏ (xem 2.3) |
+| `EXTERNAL_DATASET` | BananaImageBD | — | Tự chọn | Dataset khác nhất (chụp điện thoại, nền khác) → kiểm tra tổng quát hoá |
+| CV trên train | 5 fold theo nhóm (`StratifiedGroupKFold`) | `n_splits=5` | Chuẩn | 5 fold là mặc định của scikit-learn; theo nhóm để không rò rỉ |
+| `SEED` | 42 | — | Tự chọn | Cố định để chạy lại ra cùng cách chia |
+| Mask: làm mờ | Gauss 5 × 5 | — | Tự chọn | Bớt nhiễu trước Otsu; 5 × 5 nhỏ so với ảnh 224 |
+| Mask: ngưỡng | Otsu trên kênh S | Otsu không có tham số | Chuẩn | Otsu (1979); kênh S tách nền trắng / xám với vỏ chuối tốt hơn ảnh xám (3.2) |
+| Mask: hình thái học | Mở rồi đóng, nhân elip 5 × 5 | — | Tự chọn | Xoá đốm nhiễu nền, lấp khe nhỏ trên vỏ |
+| Mask: thành phần liên thông | Giữ vùng ≥ 10 % vùng lớn nhất | — | Tự chọn | Bỏ mảnh vụn, vẫn giữ được nhiều quả trong 1 ảnh |
+| Mask: diện tích hợp lệ | 2–95 % ảnh | — | Tự chọn | Ngoài khoảng này coi là Otsu thất bại, dùng cả ảnh (`mask_failed`) |
+
+### 10.3. Bốn notebook SVM
+
+**Dùng chung cho cả 4 notebook:**
+
+| Tham số | Giá trị | Mặc định | Loại | Lý do |
+|---|---|---|---|---|
+| `USE_MASK` | `[True, False]` | — | Dò | Train cả 2 chế độ để đo tác dụng của tách nền (2.7) |
+| `SCHEMES` | `mixed`, `external` | — | Chuẩn | Test cùng miền và kiểm định ngoài (2.4) |
+| Chuẩn hoá đặc trưng | `StandardScaler()` | mặc định | Chuẩn | SVM nhạy với thang đo; đưa mỗi chiều về mean 0, std 1 |
+| Bộ phân loại | `LinearSVC` (liblinear) | — | Chuẩn | SVM tuyến tính, nhanh hơn `SVC(kernel="linear")` nhiều lần (4.5) |
+| `loss` | `hinge` | `squared_hinge` | Chuẩn | Hinge loss là SVM soft-margin chuẩn (Cortes & Vapnik, 1995) |
+| `dual` | `True` | `"auto"` | Chuẩn | liblinear bắt buộc giải dạng đối ngẫu khi dùng hinge loss |
+| `C` | Dò trong `PARAM_GRID` = {0.0001, 0.001, 0.01, 0.1, 1} | 1.0 | Dò | Không biết trước; lưới log 10. Không có C ≥ 10 vì hội tụ rất chậm và thường không tốt hơn |
+| `class_weight` | `"balanced"` | `None` | Chuẩn | Các lớp không đều; lớp ít ảnh bị phạt nặng hơn khi sai |
+| `multi_class` | `"ovr"` | `"ovr"` | Chuẩn | Mặc định; 4 lớp → 4 siêu phẳng (4.5) |
+| `MAX_ITER` | 10 000 | 1000 | Tự chọn | 1000 thường chưa hội tụ với vài nghìn chiều; cột `converged` báo nếu vẫn chưa đủ |
+| GridSearchCV `cv` | 5 fold theo nhóm có sẵn trong manifest (`PredefinedSplit`) | 5 fold không theo nhóm | Chuẩn | Fold theo nhóm để ảnh gần trùng không vừa ở fold train vừa ở fold chấm |
+| GridSearchCV `scoring` | macro-F1 | accuracy | Chuẩn | Các lớp lệch nhau; macro-F1 tính mỗi lớp nặng như nhau (2.5) |
+| `N_JOBS` | -1 | `None` (1 lõi) | — | Dùng mọi lõi CPU, chỉ ảnh hưởng tốc độ |
+| `SEED` | 42 | — | Tự chọn | Chạy lại ra cùng kết quả |
+| Bootstrap | 1000 lần | — | Chuẩn | Đủ để std ổn định (Efron & Tibshirani, 1993) |
+
+**Riêng từng notebook:**
+
+| Tham số | Giá trị | Mặc định | Loại | Notebook | Lý do |
+|---|---|---|---|---|---|
+| `HSV_BINS` | 12 → 12³ = 1728 chiều | — | Tự chọn | `svm_color`, `svm_hog_color`, `svm_full_plus` | 8 (512 chiều) thô; 16 (4096 chiều) thưa, cần nhiều ảnh hơn. 12 ở giữa |
+| HSV | `COLOR_RGB2HSV_FULL`, 3 kênh thang 0..255 | — | Chuẩn | như trên | H đủ 256 mức thay vì 0..179 của `COLOR_RGB2HSV` |
+| `HOG_SIZE` | 128 × 128, ảnh xám | — | Tự chọn | `svm_hog`, `svm_hog_color`, `svm_full_plus` | Mọi ảnh cùng kích thước → vector cùng số chiều; 128 đủ thấy đốm, vết nhăn mà vẫn nhanh |
+| `ORIENTATIONS` | 9 (0–180°) | 9 | Chuẩn | như trên | Giá trị của Dalal & Triggs (2005) |
+| `PIXELS_PER_CELL` | 16 × 16 | 8 × 8 | Tự chọn | như trên | Với ảnh 128, cell 8 cho ~8100 chiều, quá nhiều so với vài nghìn ảnh; cell 16 cho 1764 chiều |
+| `CELLS_PER_BLOCK` | 2 × 2 | 3 × 3 | Chuẩn | như trên | Cấu hình tốt nhất trong Dalal & Triggs (2005) |
+| `block_norm` | L2-Hys | L2-Hys | Chuẩn | như trên | Như bài báo gốc |
+| Nền khi có mask (HOG) | tô trắng | — | Tự chọn | như trên | Nền trắng đồng nhất → HOG không bắt cạnh vật thể ở nền |
+| `BlockWeights` | nhân khối b với √(D / (k · d_b)) | — | Tự chọn | `svm_hog_color`, `svm_full_plus` | Mỗi khối đặc trưng đóng góp ngang nhau, khối ít chiều không bị lấn át (4.5) |
+| `hsv_stats` | 6 thống kê × 3 kênh, histogram 256 mức | — | Chuẩn | `svm_full_plus` | Mô-men thống kê của histogram (Gonzalez & Woods, 2018) |
+| `EDGE_THRESHOLD` | 32 (thang 0–255) | — | Tự chọn | `svm_full_plus` | Ngưỡng coi 1 pixel là cạnh, cho mật độ cạnh (đốm trên vỏ quá chín) |
+| `ERODE_ITERATIONS` | 3 pixel | — | Tự chọn | `svm_full_plus` | Bỏ viền quả, nơi nền tô trắng tạo cạnh giả |
+
+### 10.4. `resnet18`
+
+| Tham số | Giá trị | Mặc định | Loại | Lý do |
+|---|---|---|---|---|
+| Mạng | ResNet18, trọng số `IMAGENET1K_V1` | — | Chuẩn | Nhỏ nhất họ ResNet, đủ cho vài nghìn ảnh, train nhanh trên GPU Kaggle; học chuyển giao cần ít ảnh hơn train từ đầu |
+| Lớp cuối | `Linear(512, 4)` | 1000 lớp | Chuẩn | 4 lớp độ chín |
+| Fine-tune | Toàn bộ mạng | — | Chuẩn | Ảnh chuối khác ImageNet nên cho cả mạng thích nghi, với LR nhỏ |
+| `USE_MASK` | `[True, False]` | — | Dò | Như SVM; có mask = nền tô đen trước khi tăng cường |
+| Chuẩn hoá | mean `[0.485, 0.456, 0.406]`, std `[0.229, 0.224, 0.225]` | — | Chuẩn | Bắt buộc: mạng đã học trên ảnh chuẩn hoá theo đúng các số này |
+| Tăng cường | `RandomResizedCrop(224, scale=(0.8, 1.0))`, lật ngang, lật dọc | `scale=(0.08, 1.0)` | Tự chọn | Cắt tối thiểu 80 % để không mất quả; mặc định 8 % quá mạnh với ảnh 1 quả. **Không** `ColorJitter` vì màu là thông tin độ chín |
+| Hàm mất mát | `CrossEntropyLoss`, trọng số lớp n / (4 × số ảnh lớp) | không trọng số | Chuẩn | Giống `class_weight="balanced"` của SVM |
+| Tối ưu | `AdamW` | — | Chuẩn | Cấu hình phổ biến, ổn định khi fine-tune |
+| `LR` | 1e-4 | 1e-3 | Tự chọn | Fine-tune cần LR nhỏ để không phá trọng số ImageNet |
+| `WEIGHT_DECAY` | 1e-4 | 1e-2 | Tự chọn | Phạt nhẹ, vì đã có tăng cường và chọn epoch theo val |
+| Lịch LR | `CosineAnnealingLR(T_max=EPOCHS)` | — | Chuẩn | LR giảm mượt về 0 ở epoch cuối |
+| `EPOCHS` | 10 | — | Tự chọn | Đủ ngắn để chạy 12 lần trên GPU Kaggle; epoch val tốt nhất được giữ lại. Nếu đường học F1 val còn tăng ở epoch cuối thì tăng lên |
+| Chọn epoch | macro-F1 **val** cao nhất | — | Dò | Không dùng epoch cuối nếu đã overfit; không nhìn test |
+| `BATCH_SIZE` | 64 | 1 | Tự chọn | Vừa bộ nhớ GPU T4 / P100 với ảnh 224 |
+| `SEEDS` | 42, 43, 44 | — | Chuẩn | Mạng có ngẫu nhiên; 3 seed để báo mean ± std giữa seed |
+| `NUM_WORKERS` | 2 | 0 | — | Đọc ảnh song song (Kaggle 4 CPU), chỉ ảnh hưởng tốc độ |
+| Grad-CAM | `layer4` | — | Chuẩn | Lớp tích chập cuối (Selvaraju et al., 2017) |

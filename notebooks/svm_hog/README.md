@@ -16,15 +16,14 @@ Phân loại 4 mức độ chín dựa vào **hình dạng và kết cấu** (c�
 
 ## Đặc trưng
 
-### HOG trên ảnh xám (`hog_gray`, 1764 chiều; Dalal & Triggs, 2005)
+### HOG trên ảnh xám (`hog`, 1764 chiều; Dalal & Triggs, 2005)
 
 1. Tô trắng nền ngoài mask (nếu dùng mask), resize ảnh về 128×128, đổi sang **ảnh xám**
    (`cv2.COLOR_RGB2GRAY`: Y = 0.299 R + 0.587 G + 0.114 B).
 2. Gradient (độ lớn, hướng) tại mỗi pixel; cell 16×16 → lưới 8×8 cell, mỗi cell histogram 9 hướng (0–180°).
 3. Block 2×2 cell, chuẩn hoá L2-Hys; 7×7 block chồng nhau → 7 × 7 × 4 × 9 = **1764 chiều**.
 
-Mặc định chỉ dùng ảnh xám (`HOG_MODES = ["gray"]`), đúng với HOG trong môn học. Tuỳ chọn `rgb` (gradient của kênh
-màu mạnh nhất) vẫn còn trong code nhưng không chạy.
+Chỉ dùng ảnh xám, đúng với HOG trong môn học.
 HOG mô tả **hình dạng và kết cấu** (viền quả, đốm, vết nhăn), gần như không mang thông tin màu.
 
 ## Huấn luyện
@@ -33,7 +32,7 @@ Giống nhau ở cả 4 notebook SVM, xem mục *Nhánh SVM* trong [`README.md`]
 (`LinearSVC`, hinge loss), `GridSearchCV` chọn `C ∈ {0.0001, 0.001, 0.01, 0.1, 1}` trên 5 fold theo nhóm,
 cân bằng khối khi ghép nhiều khối đặc trưng. Mỗi notebook train **cả có mask và không mask** và in bảng so sánh.
 
-Số lần chạy: 4 = 2 cách chia × 2 chế độ mask. Tên cấu hình: `linear_gray_<mask|nomask>`, vd. `linear_gray_mask`.
+Số lần chạy: 4 = 2 cách chia × 2 chế độ mask. Tên cấu hình: `linear_<mask|nomask>`, vd. `linear_mask`.
 
 ## Kết quả lưu ở `/kaggle/working/svm_hog/`
 
