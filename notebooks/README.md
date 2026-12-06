@@ -630,7 +630,8 @@ dùng đặc trưng do người thiết kế (màu, HOG). Cần GPU và Internet
 | `BATCH_SIZE` | 64 | Hết bộ nhớ GPU thì giảm (32) |
 | `LR` | `1e-4` | Lớn hơn (`3e-4`) học nhanh hơn nhưng dễ dao động; quá lớn sẽ phá trọng số ImageNet |
 | `WEIGHT_DECAY` | `1e-4` | Tăng nếu overfit (loss train giảm mà F1 val giảm) |
-| `NUM_WORKERS` | 2 | Số tiến trình đọc ảnh song song (Kaggle có 4 CPU) |
+| `NUM_WORKERS` | 2 | Số tiến trình đọc ảnh song song (Kaggle có 4 CPU). Tăng nếu `data_wait_percent` cao |
+| `N_TIMING` | 200 | Số ảnh dùng để đo ms / ảnh (chuẩn bị ảnh, dự đoán từng ảnh một) |
 
 Thời gian: 2 chế độ mask × 2 cách chia × 3 seed = **12 lần train** × 10 epoch, mỗi lần vài phút trên GPU Kaggle.
 Cùng seed thì hai chế độ có cùng khởi tạo lớp cuối và cùng thứ tự batch, chỉ khác ảnh đầu vào.
@@ -653,7 +654,15 @@ Cùng seed thì hai chế độ có cùng khởi tạo lớp cuối và cùng th
   chuối). Ví dụ chuối chiếm 30 % ảnh mà 80 % Grad-CAM nằm trên chuối thì mạng nhìn đúng chỗ. Nếu hai số xấp xỉ nhau thì
   mạng nhìn cả nền, có thể đang "học tắt" theo dataset; khi đó điểm external thường thấp.
 
-Output: `results.csv` (`config = <mask|nomask>_seed<n>`, thêm cột `use_mask`, `seed`, `best_epoch`), `history.csv`,
+**Đo tốc độ** (mọi phép đo dùng `time.perf_counter()`):
+
+| Ở đâu | Đo gì | Đọc thế nào |
+|---|---|---|
+| Mục 4, *Tốc độ chuẩn bị ảnh* | ms / ảnh của `read` (đọc + giải mã), `mask` (đọc mask + tô nền), `transform` (tăng cường + chuẩn hoá), 1 tiến trình, `N_TIMING` ảnh | `NUM_WORKERS × 1000 / tổng ms` = số ảnh / giây DataLoader chuẩn bị được tối đa |
+| Log mỗi epoch, `history.csv` | `train_seconds`, `val_seconds`, `images_per_second`, `data_wait_percent` (% thời gian GPU đứng chờ DataLoader) | Chờ dữ liệu cao (vd. > 30 %) → nghẽn ở đọc ảnh, tăng `NUM_WORKERS`; thấp → GPU là giới hạn. Epoch 1 cao hơn vì khởi động tiến trình đọc |
+| `results.csv` | `train_seconds` (cả lần train), `images_per_second` (trung vị các epoch), `data_wait_percent` (trung bình, bỏ epoch 1), `predict_ms_per_image` (dự đoán cả loạt, gồm đọc ảnh), `predict_single_ms` (mô hình dự đoán 1 ảnh, batch = 1, không gồm đọc ảnh) | So tốc độ với 3 notebook SVM (`extract_ms_per_image`, `predict_single_ms`) |
+
+Output: `results.csv` (`config = <mask|nomask>_seed<n>`, thêm cột `use_mask`, `seed`, `best_epoch` và các cột tốc độ), `history.csv`,
 `learning_curves.png`, `mask_examples.png`, `mask_compare.csv`, `confusion_best.png`, `gradcam.png`,
 `resnet18_<mask|nomask>_<cách chia>_seed<n>.pt` (trọng số).
 

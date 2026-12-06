@@ -63,13 +63,21 @@ Tỉ lệ trong mask lớn hơn hẳn diện tích mask → mô hình nhìn vào
 
 | File | Nội dung |
 |---|---|
-| `results.csv` | Cùng định dạng với các notebook SVM (notebook `compare` đọc file này); `config = <mask\|nomask>_seed<số>`, thêm cột `use_mask`, `seed`, `best_epoch` |
+| `results.csv` | Cùng định dạng với các notebook SVM (notebook `compare` đọc file này); `config = <mask\|nomask>_seed<số>`, thêm cột `use_mask`, `seed`, `best_epoch` và các cột tốc độ (bảng dưới) |
 | `mask_compare.csv` | macro-F1 trung bình 3 seed (± std giữa seed) của có mask / không mask trên test và external, cột `delta` |
 | `mask_examples.png` | Ảnh mẫu: ảnh đầy đủ và ảnh đã tô nền |
-| `history.csv`, `learning_curves.png` | Loss train và macro-F1 val theo epoch |
+| `history.csv`, `learning_curves.png` | Loss train, macro-F1 val, thời gian, ảnh / giây, % chờ dữ liệu theo epoch |
 | `confusion_best.png` | Ma trận nhầm lẫn của seed tốt nhất (test và external) |
 | `gradcam.png` | Ảnh test và Grad-CAM, 3 ảnh mỗi lớp |
 | `resnet18_<mask\|nomask>_<cách chia>_seed<số>.pt` | Trọng số mô hình (để chạy lại Grad-CAM mà không cần huấn luyện lại) |
+
+**Đo tốc độ** (mọi phép đo dùng `time.perf_counter()`):
+
+| Ở đâu | Đo gì | Đọc thế nào |
+|---|---|---|
+| Mục 4, *Tốc độ chuẩn bị ảnh* | ms / ảnh của `read` (đọc + giải mã), `mask` (đọc mask + tô nền), `transform` (tăng cường + chuẩn hoá), 1 tiến trình, `N_TIMING` ảnh | `NUM_WORKERS × 1000 / tổng ms` = số ảnh / giây DataLoader chuẩn bị được tối đa |
+| Log mỗi epoch, `history.csv` | `train_seconds`, `val_seconds`, `images_per_second`, `data_wait_percent` (% thời gian GPU đứng chờ DataLoader) | Chờ dữ liệu cao (vd. > 30 %) → nghẽn ở đọc ảnh, tăng `NUM_WORKERS`; thấp → GPU là giới hạn. Epoch 1 cao hơn vì khởi động tiến trình đọc |
+| `results.csv` | `train_seconds` (cả lần train), `images_per_second` (trung vị các epoch), `data_wait_percent` (trung bình, bỏ epoch 1), `predict_ms_per_image` (dự đoán cả loạt, gồm đọc ảnh), `predict_single_ms` (mô hình dự đoán 1 ảnh, batch = 1, không gồm đọc ảnh) | So tốc độ với 3 notebook SVM (`extract_ms_per_image`, `predict_single_ms`) |
 
 Grad-CAM (mục 8) chỉ chạy trên mô hình **không mask**: mô hình có mask không thấy nền nên kiểm tra "có nhìn vào nền
 không" không có ý nghĩa.
