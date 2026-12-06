@@ -16,13 +16,15 @@ HOG 1764 ‖ histogram HSV 1728 = 3492 chiều ──► StandardScaler ──�
 
 ## Đặc trưng
 
-### HOG (`hog_gray` / `hog_rgb`, 1764 chiều; Dalal & Triggs, 2005)
+### HOG trên ảnh xám (`hog_gray`, 1764 chiều; Dalal & Triggs, 2005)
 
-1. Tô trắng nền ngoài mask (nếu dùng mask), resize ảnh về 128×128.
+1. Tô trắng nền ngoài mask (nếu dùng mask), resize ảnh về 128×128, đổi sang **ảnh xám**
+   (`cv2.COLOR_RGB2GRAY`: Y = 0.299 R + 0.587 G + 0.114 B).
 2. Gradient (độ lớn, hướng) tại mỗi pixel; cell 16×16 → lưới 8×8 cell, mỗi cell histogram 9 hướng (0–180°).
 3. Block 2×2 cell, chuẩn hoá L2-Hys; 7×7 block chồng nhau → 7 × 7 × 4 × 9 = **1764 chiều**.
 
-`gray`: HOG trên ảnh xám. `rgb`: mỗi pixel lấy gradient của **kênh màu mạnh nhất**, số chiều vẫn 1764.
+Mặc định chỉ dùng ảnh xám (`HOG_MODES = ["gray"]`), đúng với HOG trong môn học. Tuỳ chọn `rgb` (gradient của kênh
+màu mạnh nhất) vẫn còn trong code nhưng không chạy.
 HOG mô tả **hình dạng và kết cấu** (viền quả, đốm, vết nhăn), gần như không mang thông tin màu.
 
 ### Histogram 3D HSV (`hsv_hist`, 1728 chiều)
@@ -45,7 +47,7 @@ Giống nhau ở cả 4 notebook SVM, xem mục *Nhánh SVM* trong [`README.md`]
 (`LinearSVC`, hinge loss), `GridSearchCV` chọn `C ∈ {0.0001, 0.001, 0.01, 0.1, 1}` trên 5 fold theo nhóm,
 cân bằng khối khi ghép nhiều khối đặc trưng. Mỗi notebook train **cả có mask và không mask** và in bảng so sánh.
 
-Số lần chạy: 8 = 2 cách chia × 2 chế độ HOG × 2 chế độ mask. Tên cấu hình: `linear_<gray|rgb>_<mask|nomask>`, vd. `linear_gray_mask`.
+Số lần chạy: 4 = 2 cách chia × 2 chế độ mask. Tên cấu hình: `linear_gray_<mask|nomask>`, vd. `linear_gray_mask`.
 
 ## Kết quả lưu ở `/kaggle/working/svm_hog_color/`
 

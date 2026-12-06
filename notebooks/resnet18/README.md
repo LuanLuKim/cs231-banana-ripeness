@@ -13,7 +13,7 @@ từ ảnh, rồi Grad-CAM cho thấy mạng nhìn vào đâu khi quyết địn
 2. Tạo notebook mới, **File → Import Notebook** → chọn `resnet18.ipynb`.
 3. **Settings → Accelerator = GPU (T4 hoặc P100)**, **Internet = On** (tải trọng số ImageNet).
 4. **Add Input** = output của notebook `preprocessing`. Sửa `DATA_DIR` ở mục 1.
-5. **Run All**. Mặc định 2 cách chia × 3 seed × 10 epoch. Xong thì **Save Version**.
+5. **Run All**. Mặc định 2 chế độ mask × 2 cách chia × 3 seed = 12 lần train × 10 epoch. Xong thì **Save Version**.
 
 ## Notebook làm gì
 
@@ -34,7 +34,11 @@ từ ảnh, rồi Grad-CAM cho thấy mạng nhìn vào đâu khi quyết địn
   rồi huấn luyện tiếp **toàn bộ** mạng (fine-tune) với learning rate nhỏ `1e-4`.
 - **Tăng cường dữ liệu (chỉ train):** lật ngang, lật dọc, cắt ngẫu nhiên 80–100% diện tích. **Không đổi màu** (ColorJitter),
   vì màu vỏ là thông tin chính để phân biệt độ chín.
-- **Ảnh vào:** ảnh đầy đủ (không tô nền theo mask), chuẩn hoá theo mean / std của ImageNet.
+- **Ảnh vào, 2 chế độ** (`USE_MASK = [True, False]`, giống 4 notebook SVM):
+  - **không mask**: ảnh đầy đủ;
+  - **có mask**: tô đen pixel ngoài mask Otsu (`apply_mask`) **trước** khi tăng cường. Ảnh có mask thất bại giữ nguyên.
+
+  Hai chế độ dùng cùng seed, tập và tham số, nên khác biệt chỉ do tách nền. Sau đó chuẩn hoá theo mean / std của ImageNet.
 - **Hàm mất mát:** `CrossEntropyLoss` có trọng số lớp = n / (4 × số ảnh lớp) trên train (giống `class_weight="balanced"` của SVM).
 - **Tối ưu:** `AdamW` (weight decay `1e-4`), learning rate giảm dạng cosine theo epoch.
 - **Chọn epoch:** sau mỗi epoch tính macro-F1 trên **val**, giữ trọng số của epoch tốt nhất. Test / external không dùng để chọn gì cả.
@@ -59,16 +63,21 @@ Tỉ lệ trong mask lớn hơn hẳn diện tích mask → mô hình nhìn vào
 
 | File | Nội dung |
 |---|---|
-| `results.csv` | Cùng định dạng với 2 notebook SVM (notebook `compare` đọc file này); `config = seed<số>`, thêm cột `seed`, `best_epoch` |
+| `results.csv` | Cùng định dạng với các notebook SVM (notebook `compare` đọc file này); `config = <mask\|nomask>_seed<số>`, thêm cột `use_mask`, `seed`, `best_epoch` |
+| `mask_compare.csv` | macro-F1 trung bình 3 seed (± std giữa seed) của có mask / không mask trên test và external, cột `delta` |
+| `mask_examples.png` | Ảnh mẫu: ảnh đầy đủ và ảnh đã tô nền |
 | `history.csv`, `learning_curves.png` | Loss train và macro-F1 val theo epoch |
 | `confusion_best.png` | Ma trận nhầm lẫn của seed tốt nhất (test và external) |
 | `gradcam.png` | Ảnh test và Grad-CAM, 3 ảnh mỗi lớp |
-| `resnet18_<cách chia>_seed<số>.pt` | Trọng số mô hình (để chạy lại Grad-CAM mà không cần huấn luyện lại) |
+| `resnet18_<mask\|nomask>_<cách chia>_seed<số>.pt` | Trọng số mô hình (để chạy lại Grad-CAM mà không cần huấn luyện lại) |
+
+Grad-CAM (mục 8) chỉ chạy trên mô hình **không mask**: mô hình có mask không thấy nền nên kiểm tra "có nhìn vào nền
+không" không có ý nghĩa.
 
 ## Muốn thử thêm
 
-Sửa mục 1: `EPOCHS = 15`, `LR = 3e-4`. Nếu Grad-CAM cho thấy mô hình nhìn vào nền, thử tô nền theo mask
-trong `BananaDataset.__getitem__` (như `hog_svm` làm).
+Sửa mục 1: `EPOCHS = 15`, `LR = 3e-4`. Khi đã biết chế độ nào tốt hơn, để `USE_MASK = [True]` (hoặc `[False]`) cho
+nhanh gấp đôi; Grad-CAM cần có `False`.
 
 ## Công trình liên quan (cách làm tương tự)
 

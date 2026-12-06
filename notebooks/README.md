@@ -158,13 +158,21 @@ khoảng 100 lần.
 
 `preprocessing` tạo cho mỗi ảnh 1 **mask** (True = pixel thuộc quả chuối) bằng ngưỡng Otsu (mục 3, bước 6).
 
-- **Có mask** (`use_mask=True`): đặc trưng chỉ tính trên pixel vỏ chuối. Với HOG, nền được tô trắng. Mô hình không thể
-  dựa vào nền.
+- **Có mask** (`use_mask=True`): đặc trưng chỉ tính trên pixel vỏ chuối. Với HOG, nền được tô trắng; với ResNet18,
+  nền được tô đen. Mô hình không thể dựa vào nền.
 - **Không mask** (`use_mask=False`): dùng cả ảnh, kể cả nền.
 
-Mỗi notebook SVM train cả hai và in bảng so sánh. Nếu **không mask** tốt hơn hẳn ở test nhưng tệ hơn ở external,
-nhiều khả năng mô hình đang dùng nền (đặc trưng riêng của từng dataset) chứ không dùng vỏ chuối. ResNet18 dùng ảnh đầy đủ,
-và Grad-CAM (mục 5) kiểm tra xem mạng nhìn vào đâu.
+`preprocessing` lưu **ảnh đầy đủ và mask riêng** (`images/`, `masks/`). Việc tô nền / lọc pixel làm trong từng notebook
+mô hình, nên **một bản preprocessing dùng cho cả hai chế độ**, không cần chạy lại khi đổi chế độ.
+
+Cả **5 notebook mô hình** đều train hai chế độ (`USE_MASK = [True, False]`), giữ nguyên mọi thứ khác (tập, seed, tham số),
+nên khác biệt giữa hai cột chỉ do tách nền. Mỗi notebook in bảng so sánh; `compare` gộp thành 1 bảng cho cả 5 mô hình
+(cột `delta = mask − nomask`). Nếu **không mask** tốt hơn hẳn ở test nhưng tệ hơn ở external, nhiều khả năng mô hình đang
+dùng nền (đặc trưng riêng của từng dataset) chứ không dùng vỏ chuối. Với ResNet18, Grad-CAM trên mô hình không mask
+(mục 5) cho thấy thêm mạng nhìn vào đâu.
+
+Khi đã kết luận được chế độ nào tốt hơn, các thử nghiệm sau chỉ cần sửa `USE_MASK = [True]` (hoặc `[False]`) ở mục
+*Tham số* của từng notebook, số lần chạy giảm một nửa. Bảng so sánh có / không mask khi đó tự bỏ qua.
 
 ---
 
@@ -241,6 +249,37 @@ Hai ngưỡng 6 và 16 bit được chọn theo kinh nghiệm. 6 / 256 ≈ 2 % s
   5. Lấp lỗ bên trong (đốm thâm có S thấp bị Otsu coi là nền).
   6. Mask chiếm < 2 % hoặc > 95 % ảnh → coi là **thất bại**, dùng cả ảnh (`mask_failed = True`).
 - `hue`: hue trung bình (độ) của pixel đủ màu (S > 60, V > 50) trong mask, dùng để kiểm tra nhãn.
+
+**Cơ sở của ngưỡng Otsu (để trích dẫn trong báo cáo)**
+
+Nhóm **không tự cài** Otsu: dùng hàm có sẵn `cv2.threshold(s, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)` của
+OpenCV [Bradski, 2000]. Thuật toán là của Otsu (1979):
+
+- Histogram mức xám (ở đây là kênh S, 256 mức) được chuẩn hoá thành xác suất `p_i`. Ngưỡng `t` chia pixel thành
+  2 lớp: nền (`i ≤ t`) và vật (`i > t`), có tỉ lệ `ω₀(t), ω₁(t)` và trung bình `μ₀(t), μ₁(t)`.
+- Otsu chọn `t*` làm **cực đại phương sai giữa hai lớp**:
+  `σ_B²(t) = ω₀(t) · ω₁(t) · [μ₀(t) − μ₁(t)]²`.
+- Vì `σ_W²(t) + σ_B²(t) = σ_T²` (phương sai toàn ảnh, không đổi theo `t`), cực đại `σ_B²` **tương đương** cực tiểu
+  phương sai trong từng lớp `σ_W²`. Otsu chứng minh điều này trong bài báo gốc. Đây cũng chính là phân cụm 2 nhóm
+  tối ưu (kiểu k-means với k = 2) trên histogram 1 chiều.
+- OpenCV thử **mọi** ngưỡng 0..255 và lấy ngưỡng có `σ_B²` lớn nhất, nên kết quả là **tối ưu toàn cục** theo tiêu chí
+  trên, không phụ thuộc khởi tạo, không có tham số.
+
+**Giới hạn (nên nói trong báo cáo):** "tối ưu" là tối ưu theo tiêu chí phương sai, **không** đảm bảo tách đúng quả.
+Otsu hoạt động tốt khi histogram có **2 đỉnh** rõ (nền S thấp, vỏ S cao). Nó kém khi nền có màu (S cao), khi quả chiếm
+rất ít diện tích, hoặc khi chiếu sáng không đều [Sezgin & Sankur, 2004]. Vì vậy notebook có thêm làm mờ, hình thái học,
+lọc thành phần liên thông, lấp lỗ, ngưỡng diện tích 2–95 %, và kiểm tra bằng mắt (ảnh viền đỏ, mục 3.4).
+
+| Bước | Hàm dùng | Trích dẫn |
+|---|---|---|
+| Làm mờ Gauss 5 × 5 | `cv2.GaussianBlur` | Gonzalez & Woods (2018), ch. 3; Bradski (2000) |
+| Ngưỡng Otsu | `cv2.threshold(..., THRESH_OTSU)` | **Otsu (1979)**; Bradski (2000); khảo sát: Sezgin & Sankur (2004) |
+| Mở / đóng, nhân elip | `cv2.morphologyEx`, `cv2.getStructuringElement` | Gonzalez & Woods (2018), ch. 9; Serra (1982) |
+| Thành phần liên thông | `cv2.connectedComponentsWithStats` | Gonzalez & Woods (2018), ch. 9; Bradski (2000) |
+| Lấp lỗ | `scipy.ndimage.binary_fill_holes` | Gonzalez & Woods (2018), ch. 9; Virtanen et al. (2020) |
+| Đổi RGB → HSV | `cv2.cvtColor(..., COLOR_RGB2HSV)` | Smith (1978) |
+
+Danh sách đầy đủ (số thứ tự [1], [10], [15], [16], [17]) ở mục *Tài liệu tham khảo* của `README.md` gốc.
 
 ### 3.3. Output
 
@@ -320,8 +359,10 @@ HOG (Dalal & Triggs, 2005) mô tả ảnh bằng **hướng của các cạnh** 
 4. Gộp 2 × 2 cell thành 1 block, chuẩn hoá L2-Hys (bớt ảnh hưởng của độ sáng / tương phản).
    Có 7 × 7 block chồng nhau → 7 × 7 × 4 × 9 = **1764 chiều**.
 
-- `gray`: HOG trên ảnh xám. `rgb`: tại mỗi pixel lấy gradient của **kênh màu mạnh nhất** (cách bài báo gốc làm
-  với ảnh màu), số chiều vẫn 1764. Notebook chạy cả hai để xem thông tin màu trong cạnh có giúp không.
+- **HOG chỉ tính trên ảnh xám** (`HOG_MODES = ["gray"]`), đúng với HOG trong môn học: `cv2.cvtColor(..., COLOR_RGB2GRAY)`,
+  Y = 0.299 R + 0.587 G + 0.114 B (ITU-R BT.601). `hog_stats` của `svm_full_plus` (4.4) cũng dùng ảnh xám.
+  Code vẫn giữ tuỳ chọn `rgb` (tại mỗi pixel lấy gradient của kênh màu mạnh nhất, `channel_axis=-1`, cách Dalal & Triggs
+  làm với ảnh màu) nhưng mặc định không chạy. Thông tin màu do khối HSV đảm nhận (`svm_hog_color`, `svm_full_plus`).
 - **Vì sao resize 128:** HOG phụ thuộc vị trí cell, nên mọi ảnh phải cùng kích thước. 128 đủ thấy đốm và vết nhăn mà
   vẫn nhanh.
 - **Lưu ý:** HOG gần như **không mang thông tin màu**, nên một mình HOG khó phân biệt Unripe (xanh) với Ripe (vàng)
@@ -333,7 +374,7 @@ HOG (Dalal & Triggs, 2005) mô tả ảnh bằng **hướng của các cạnh** 
 | `PIXELS_PER_CELL` | 16 | 8 → 15 × 15 block → 8100 chiều, chi tiết hơn nhưng nhạy với vị trí quả. 32 → rất thô |
 | `ORIENTATIONS` | 9 | Số bin hướng; 9 là giá trị của bài báo gốc |
 | `CELLS_PER_BLOCK` | 2 | Vùng chuẩn hoá; 2 × 2 là chuẩn |
-| `HOG_MODES` | `["gray", "rgb"]` | Bỏ 1 chế độ thì số lần chạy giảm một nửa |
+| `HOG_MODES` | `["gray"]` | Thêm `"rgb"` để thử HOG trên kênh màu mạnh nhất; số lần chạy gấp đôi |
 
 ### 4.4. Khối plus: 34 thống kê (`svm_full_plus`)
 
@@ -390,9 +431,9 @@ sai phía (soft-margin, hinge loss). 4 lớp → 4 siêu phẳng one-vs-rest (m�
 
 - Mỗi giá trị C được thử trên 5 fold theo nhóm có sẵn trong manifest (`PredefinedSplit`), chấm theo **macro-F1**.
   C có điểm trung bình cao nhất được chọn, rồi mô hình được huấn luyện lại trên **toàn bộ train**.
-- Số lần chạy: (2 cách chia) × (2 chế độ HOG, nếu có) × (2 chế độ mask) = 8 lần (`svm_color`: 4 lần).
+- Số lần chạy: (2 cách chia) × (2 chế độ mask) = 4 lần ở mỗi notebook SVM (HOG chỉ chạy ảnh xám).
   Mỗi lần fit 5 C × 5 fold + 1 lần fit cuối.
-- Tên cấu hình: `linear_<gray|rgb>_<mask|nomask>` (vd. `linear_gray_mask`); `svm_color` là `linear_mask` / `linear_nomask`.
+- Tên cấu hình: `linear_gray_<mask|nomask>` (vd. `linear_gray_mask`); `svm_color` là `linear_mask` / `linear_nomask`.
 
 **Dòng log mỗi lần chạy**, vd.
 `mixed linear_gray_mask CV 0.812 | val 0.805 | test 0.798 | C = 0.01 | iter 63 | 12s`:
@@ -436,7 +477,7 @@ dùng đặc trưng do người thiết kế (màu, HOG). Cần GPU và Internet
 |---|---|---|
 | Mạng | ResNet18 tiền huấn luyện ImageNet, thay lớp cuối 1000 → 4 lớp | Nhỏ nhất trong họ ResNet, đủ cho vài nghìn ảnh, train nhanh trên GPU Kaggle. Trọng số ImageNet đã biết nhận cạnh, màu, kết cấu, nên cần ít ảnh hơn train từ đầu |
 | Fine-tune | Huấn luyện tiếp **toàn bộ** mạng với LR nhỏ `1e-4` | LR nhỏ để không phá các trọng số đã học tốt |
-| Ảnh vào | Ảnh đầy đủ 224 × 224, không dùng mask | Để mạng tự quyết định nhìn vào đâu; Grad-CAM kiểm tra sau |
+| Ảnh vào | 2 chế độ: **không mask** (ảnh đầy đủ 224 × 224) và **có mask** (nền ngoài mask Otsu tô đen, trước khi tăng cường) | Không mask: mạng tự quyết định nhìn vào đâu, Grad-CAM kiểm tra sau. Có mask: mạng buộc phải dựa vào vỏ chuối. So 2 chế độ để biết tách nền có giúp không (2.7) |
 | Chuẩn hoá | mean / std của ImageNet | Mạng đã học trên ảnh chuẩn hoá theo đúng các số này |
 | Tăng cường (chỉ train) | Cắt ngẫu nhiên 80–100 % diện tích, lật ngang, lật dọc | Tạo thêm biến thể vị trí / hướng, giảm overfit. **Không đổi màu** (ColorJitter), vì màu vỏ chính là thông tin độ chín |
 | Hàm mất mát | CrossEntropy có trọng số lớp = n / (4 × số ảnh lớp) | Giống `class_weight="balanced"` của SVM |
@@ -448,6 +489,7 @@ dùng đặc trưng do người thiết kế (màu, HOG). Cần GPU và Internet
 
 | Tham số | Giá trị | Nếu đổi |
 |---|---|---|
+| `USE_MASK` | `[True, False]` | Chỉ giữ 1 chế độ khi đã biết chế độ nào tốt hơn, thời gian giảm một nửa. Grad-CAM cần có `False` |
 | `SEEDS` | `[42, 43, 44]` | Ít seed hơn thì nhanh hơn nhưng std giữa seed kém tin cậy |
 | `EPOCHS` | 10 | Đường học (loss train, F1 val) còn tăng ở epoch cuối thì tăng lên (vd. 15) |
 | `BATCH_SIZE` | 64 | Hết bộ nhớ GPU thì giảm (32) |
@@ -455,23 +497,30 @@ dùng đặc trưng do người thiết kế (màu, HOG). Cần GPU và Internet
 | `WEIGHT_DECAY` | `1e-4` | Tăng nếu overfit (loss train giảm mà F1 val giảm) |
 | `NUM_WORKERS` | 2 | Số tiến trình đọc ảnh song song (Kaggle có 4 CPU) |
 
-Thời gian: 2 cách chia × 3 seed × 10 epoch, mỗi lần train vài phút trên GPU Kaggle.
+Thời gian: 2 chế độ mask × 2 cách chia × 3 seed = **12 lần train** × 10 epoch, mỗi lần vài phút trên GPU Kaggle.
+Cùng seed thì hai chế độ có cùng khởi tạo lớp cuối và cùng thứ tự batch, chỉ khác ảnh đầu vào.
 
 ### 5.3. Đọc kết quả
 
 - **Đường học** (`learning_curves.png`): loss train giảm đều; F1 val tăng rồi đi ngang. F1 val giảm trong khi loss vẫn
   giảm là overfit. Lúc đó trọng số epoch tốt nhất (`best_epoch`) đã được giữ lại.
-- **Bảng từng seed** (± std bootstrap) và **bảng trung bình ± std giữa seed**. Nên ghi bảng thứ hai lên slide.
-- **Seed tốt nhất theo val**: ma trận nhầm lẫn, F1 từng lớp.
+- **Ảnh mẫu 2 chế độ** (`mask_examples.png`): hàng trên ảnh đầy đủ, hàng dưới ảnh đã tô nền. Kiểm tra mask cắt đúng quả.
+- **Bảng từng (chế độ mask, seed)** (± std bootstrap) và **bảng trung bình ± std giữa seed** theo chế độ mask. Nên ghi
+  bảng thứ hai lên slide.
+- **Bảng có mask / không mask** (`mask_compare.csv`): macro-F1 trung bình 3 seed của 2 chế độ trên test và external,
+  cột `delta = mask − nomask`. `|delta|` nhỏ hơn std giữa seed thì nói "tương đương".
+- **Cấu hình tốt nhất theo val** (chế độ mask + seed): ma trận nhầm lẫn, F1 từng lớp.
 - **Grad-CAM** (Selvaraju et al., 2017): tô vùng ảnh mà mạng dựa vào để chọn lớp. Lấy bản đồ đặc trưng 7 × 7 của
   `layer4`, đánh trọng số từng kênh theo gradient của điểm lớp dự đoán, cộng lại, bỏ phần âm, phóng về 224 × 224.
-  Vùng đỏ nên nằm **trên quả chuối**.
+  Vùng đỏ nên nằm **trên quả chuối**. Chỉ chạy trên mô hình **không mask** (seed tốt nhất theo val trong các mô hình
+  không mask), vì mô hình có mask không thấy nền nên câu hỏi "có nhìn vào nền không" không còn ý nghĩa.
 - **Kiểm tra Grad-CAM bằng số:** `cam_trong_mask` (tỉ lệ Grad-CAM nằm trong mask) so với `dien_tich_mask` (tỉ lệ ảnh là
   chuối). Ví dụ chuối chiếm 30 % ảnh mà 80 % Grad-CAM nằm trên chuối thì mạng nhìn đúng chỗ. Nếu hai số xấp xỉ nhau thì
   mạng nhìn cả nền, có thể đang "học tắt" theo dataset; khi đó điểm external thường thấp.
 
-Output: `results.csv` (`config = seed<n>`, thêm cột `seed`, `best_epoch`), `history.csv`, `learning_curves.png`,
-`confusion_best.png`, `gradcam.png`, `resnet18_<cách chia>_seed<n>.pt` (trọng số).
+Output: `results.csv` (`config = <mask|nomask>_seed<n>`, thêm cột `use_mask`, `seed`, `best_epoch`), `history.csv`,
+`learning_curves.png`, `mask_examples.png`, `mask_compare.csv`, `confusion_best.png`, `gradcam.png`,
+`resnet18_<mask|nomask>_<cách chia>_seed<n>.pt` (trọng số).
 
 ---
 
@@ -480,14 +529,15 @@ Output: `results.csv` (`config = seed<n>`, thêm cột `seed`, `best_epoch`), `h
 **Mục đích:** gộp `results.csv` của 5 mô hình thành bảng và hình cho slide / báo cáo. Không huấn luyện gì.
 
 1. **Tham số:** `RESULT_FILES` là đường dẫn `results.csv` của từng mô hình. Mô hình chưa chạy thì để trống.
-2. **Chọn 1 cấu hình mỗi mô hình** theo macro-F1 **val** (mixed). Mỗi mô hình có nhiều cấu hình (mask, HOG mode, seed);
+2. **Chọn 1 cấu hình mỗi mô hình** theo macro-F1 **val** (mixed). Mỗi mô hình có nhiều cấu hình (mask, seed);
    nếu chọn theo test thì sẽ thiên vị mô hình có nhiều cấu hình hơn.
 3. **Bảng chính:** mean ± std bootstrap trên test (mixed) và external. Lưu `table_test.csv`, `table_external.csv`.
 4. **Biểu đồ cột** macro-F1 test vs external (`compare.png`): khoảng chênh 2 cột cho biết mô hình giảm bao nhiêu khi gặp
    dataset lạ.
 5. **Ma trận nhầm lẫn** và **F1 từng lớp** trên test của mỗi mô hình.
-6. **Bảng có mask / không mask** cho 4 mô hình SVM (`mask_compare.csv`): với mỗi (mô hình, use_mask), chọn cấu hình tốt
-   nhất theo val rồi lấy macro-F1 test và external.
+6. **Bảng có mask / không mask** cho cả 5 mô hình (`mask_compare.csv`, `mask_compare_table.csv`): với mỗi
+   (mô hình, use_mask), chọn cấu hình tốt nhất theo val (ResNet18: seed tốt nhất) rồi lấy macro-F1 test và external;
+   cột `delta = mask − nomask`. `results.csv` của ResNet18 bản cũ (chưa có cột `use_mask`) bị bỏ qua ở bảng này.
 
 **Cách viết kết luận cho đúng:**
 
@@ -506,6 +556,7 @@ Output: `results.csv` (`config = seed<n>`, thêm cột `seed`, `best_epoch`), `h
 | Đặc trưng (bins, tham số HOG, thống kê) | Notebook SVM đó | Notebook đó → `compare` |
 | Lưới C, `MAX_ITER` | Notebook SVM đó | Notebook đó → `compare` |
 | Epoch, LR, seed, tăng cường | `resnet18` | `resnet18` → `compare` |
+| Chỉ dùng có mask (hoặc không mask) | `USE_MASK` ở mục *Tham số* của **cả 5 notebook mô hình** | Cả 5 → `compare` (không cần chạy lại `preprocessing`) |
 | Hàm dùng chung (độ đo, định dạng `results.csv`) | **Cả 5 notebook mô hình** (+ `compare` nếu sửa `summary_table` / `plot_confusion`) | Cả 5 → `compare` |
 
 Sau khi chạy lại `preprocessing`, kiểm tra lại các bảng ở 3.4 **trước** khi chạy mô hình.
@@ -519,7 +570,7 @@ Mỗi lần nhìn test rồi sửa là một lần "học" theo test. Con số t
 test chỉ để báo cáo.
 
 **Vì sao đã có 5 fold CV rồi vẫn cần val?**
-CV trên train dùng để chọn `C` bên trong mỗi lần chạy. Val dùng để chọn giữa các **cấu hình** khác nhau (mask, HOG mode),
+CV trên train dùng để chọn `C` bên trong mỗi lần chạy. Val dùng để chọn giữa các **cấu hình** khác nhau (có / không mask),
 và để chọn epoch / seed cho ResNet, vốn không chạy CV vì quá tốn thời gian.
 
 **Vì sao dùng macro-F1 làm độ đo chính, không phải accuracy?**
@@ -555,7 +606,7 @@ hình dạng / kết cấu **một mình** được bao nhiêu, và ghép thêm 
 | Macro | Trung bình đều các lớp |
 | dHash | Mã 256 bit tóm tắt bố cục sáng tối của ảnh; ảnh giống nhau có mã gần nhau |
 | Khoảng cách Hamming | Số bit khác nhau giữa 2 mã |
-| Otsu | Thuật toán tự chọn ngưỡng tách histogram thành 2 nhóm |
+| Otsu | Thuật toán tự chọn ngưỡng tách histogram thành 2 nhóm, sao cho phương sai giữa 2 nhóm lớn nhất (Otsu, 1979) |
 | HSV | Không gian màu: H (sắc độ), S (độ bão hoà), V (độ sáng) |
 | HOG | Histogram of Oriented Gradients: đặc trưng mô tả hướng cạnh theo từng ô |
 | Siêu phẳng, margin | Mặt phân cách tuyến tính giữa các lớp; margin là khoảng cách từ mặt đó tới các điểm gần nhất |

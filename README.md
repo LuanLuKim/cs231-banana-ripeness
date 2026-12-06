@@ -94,7 +94,7 @@ mục *Tham số*, Run All. Chỉ `resnet18` cần **Internet = On** (tải tr�
   `best_at_edge = True` khi C tốt nhất nằm ở mép lưới; `converged = False` khi chạm `MAX_ITER`.
   `PARAM_GRID` và `MAX_ITER` ở mục *Tham số* của từng notebook.
 - **Mask:** mỗi notebook train cả có mask (chỉ pixel vỏ chuối) và không mask (cả ảnh) và in bảng so sánh;
-  `compare` có bảng tương tự cho cả 4 mô hình. Mô hình có HOG chạy thêm 2 chế độ `gray` / `rgb`.
+  `compare` có bảng tương tự cho cả 5 mô hình (gồm ResNet18). HOG chỉ tính trên ảnh xám.
 - **Chạy:** trên Kaggle, CPU là đủ (SVM của scikit-learn không dùng GPU).
 
 ## Cách làm
@@ -148,7 +148,7 @@ Các phương pháp lấy từ những nguồn sau:
 | Loại trùng, gom nhóm ảnh gần trùng | dHash (difference hash) 16×16 = 256 bit, khoảng cách Hamming | [3] | `notebooks/preprocessing.ipynb` |
 | Chia tập | Chia theo nhóm, phân tầng theo (nhãn × dataset); 5 fold CV trên train | [9] (`StratifiedGroupKFold`) | `notebooks/preprocessing.ipynb` |
 | Đưa ảnh về 224×224 | Pad vuông bằng lặp pixel biên + resize INTER_AREA | [10] | `notebooks/preprocessing.ipynb` |
-| Tách nền | Ngưỡng Otsu trên kênh S của HSV, mở/đóng hình thái học, giữ thành phần liên thông lớn, lấp lỗ | [1], [2], [10] | `notebooks/preprocessing.ipynb` |
+| Tách nền | Ngưỡng Otsu trên kênh S của HSV (`cv2.threshold` + `THRESH_OTSU`), mở/đóng hình thái học, giữ thành phần liên thông lớn, lấp lỗ (`scipy.ndimage.binary_fill_holes`). Cơ sở toán học: `notebooks/README.md` mục 3.2, bước 6 | [1], [2], [4], [10], [15], [16], [17] | `notebooks/preprocessing.ipynb` |
 | Đặc trưng màu | Đổi sang HSV; histogram 3D H × S × V (12³ ô) + mô-men thống kê của histogram từng kênh (mean, std, skewness, energy, smoothness, entropy) | [4], [2] | `notebooks/svm_color/`, `svm_hog_color/`, `svm_full_plus/` |
 | Phân loại | SVM tuyến tính (`LinearSVC`, hinge loss), ghép khối có cân bằng; chọn C bằng GridSearchCV theo fold nhóm, scoring macro-F1 | [5], [9] | 4 notebook `svm_*` |
 | Đặc trưng HOG | Histogram of Oriented Gradients (`skimage.feature.hog`) + thống kê gradient (hướng, độ lớn, mật độ cạnh) | [6], [11], [4] | `notebooks/svm_hog/`, `svm_hog_color/`, `svm_full_plus/` |
@@ -156,7 +156,7 @@ Các phương pháp lấy từ những nguồn sau:
 | Giải thích | Grad-CAM | [8] | `notebooks/resnet18/` |
 | Đánh giá | accuracy, precision / recall / F1 macro, ma trận nhầm lẫn; độ lệch chuẩn bootstrap | [14], [9] | mục *Hàm dùng chung* của mọi notebook mô hình |
 
-1. Otsu, N. (1979). A threshold selection method from gray-level histograms. *IEEE Transactions on Systems, Man, and Cybernetics*, 9(1), 62–66.
+1. Otsu, N. (1979). A threshold selection method from gray-level histograms. *IEEE Transactions on Systems, Man, and Cybernetics*, 9(1), 62–66. doi:10.1109/TSMC.1979.4310076
 2. Smith, A. R. (1978). Color gamut transform pairs. *ACM SIGGRAPH Computer Graphics*, 12(3), 12–19. (không gian màu HSV)
 3. Krawetz, N. (2013). *Kind of Like That*. The Hacker Factor Blog. https://www.hackerfactor.com/blog/index.php?/archives/529-Kind-of-Like-That.html (dHash)
 4. Gonzalez, R. C., & Woods, R. E. (2018). *Digital Image Processing* (4th ed.). Pearson. (mô tả kết cấu bằng mô-men thống kê của histogram)
@@ -170,3 +170,6 @@ Các phương pháp lấy từ những nguồn sau:
 12. Paszke, A., et al. (2019). PyTorch: An imperative style, high-performance deep learning library. *NeurIPS 2019*. (PyTorch, torchvision)
 13. Deng, J., Dong, W., Socher, R., Li, L.-J., Li, K., & Fei-Fei, L. (2009). ImageNet: A large-scale hierarchical image database. *CVPR 2009*.
 14. Efron, B., & Tibshirani, R. J. (1993). *An Introduction to the Bootstrap*. Chapman & Hall.
+15. Sezgin, M., & Sankur, B. (2004). Survey over image thresholding techniques and quantitative performance evaluation. *Journal of Electronic Imaging*, 13(1), 146–165. doi:10.1117/1.1631315 (khảo sát và so sánh các phương pháp ngưỡng, gồm Otsu; ưu / nhược điểm)
+16. Serra, J. (1982). *Image Analysis and Mathematical Morphology*. Academic Press. (phép mở / đóng hình thái học)
+17. Virtanen, P., et al. (2020). SciPy 1.0: Fundamental algorithms for scientific computing in Python. *Nature Methods*, 17, 261–272. doi:10.1038/s41592-019-0686-2 (`scipy.ndimage.binary_fill_holes`)
