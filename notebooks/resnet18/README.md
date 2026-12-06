@@ -77,7 +77,7 @@ Tỉ lệ trong mask lớn hơn hẳn diện tích mask → mô hình nhìn vào
 |---|---|---|
 | Mục 4, *Tốc độ chuẩn bị ảnh* | ms / ảnh của `read` (đọc + giải mã), `mask` (đọc mask + tô nền), `transform` (tăng cường + chuẩn hoá), 1 tiến trình, `N_TIMING` ảnh | `NUM_WORKERS × 1000 / tổng ms` = số ảnh / giây DataLoader chuẩn bị được tối đa |
 | Log mỗi epoch, `history.csv` | `train_seconds`, `val_seconds`, `images_per_second`, `data_wait_percent` (% thời gian GPU đứng chờ DataLoader) | Chờ dữ liệu cao (vd. > 30 %) → nghẽn ở đọc ảnh, tăng `NUM_WORKERS`; thấp → GPU là giới hạn. Epoch 1 cao hơn vì khởi động tiến trình đọc |
-| `results.csv` | `train_seconds` (cả lần train), `images_per_second` (trung vị các epoch), `data_wait_percent` (trung bình, bỏ epoch 1), `predict_ms_per_image` (dự đoán cả loạt, gồm đọc ảnh), `predict_single_ms` (mô hình dự đoán 1 ảnh, batch = 1, không gồm đọc ảnh) | So tốc độ với 3 notebook SVM (`extract_ms_per_image`, `predict_single_ms`) |
+| `results.csv` | `train_seconds` (cả lần train), `images_per_second` (trung vị các epoch), `data_wait_percent` (trung bình, bỏ epoch 1), `predict_ms_per_image` (dự đoán cả loạt, gồm đọc ảnh), `predict_single_ms` (mô hình dự đoán 1 ảnh, batch = 1, không gồm đọc ảnh) | So tốc độ dự đoán với 3 notebook SVM (`predict_single_ms`) |
 
 Grad-CAM (mục 8) chỉ chạy trên mô hình **không mask**: mô hình có mask không thấy nền nên kiểm tra "có nhìn vào nền
 không" không có ý nghĩa.

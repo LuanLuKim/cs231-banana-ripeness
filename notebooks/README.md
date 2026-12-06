@@ -574,19 +574,12 @@ overfit hoặc val / test khác phân bố.
 | `solver` | Cách giải `dual="auto"` chọn cho lần refit: `primal` hoặc `dual` |
 | `fit_seconds` | Thời gian chọn C + huấn luyện (GridSearchCV số C × 5 fold, cộng refit) |
 | `refit_seconds` | Riêng lần huấn luyện lại trên toàn bộ train với C tốt nhất |
-| `extract_ms_per_image` | Đọc + resize + trích đặc trưng 1 ảnh trên 1 lõi (ms) |
 | `predict_ms_per_image` | Dự đoán cả loạt mọi ảnh, chia đều cho mỗi ảnh (ms) |
 | `predict_single_ms` | Dự đoán từng ảnh một (batch = 1, như web demo), trung bình `N_LATENCY` ảnh (ms) |
 
-**Đo thời gian để tìm chỗ nghẽn** (mọi phép đo dùng `time.perf_counter()`):
-
-- Bước trích đặc trưng in bảng `ms_per_image`, `ms_p95`, `percent` cho từng công đoạn: `read` (đọc file + giải mã),
-  `resize`, rồi từng khối đặc trưng × chế độ mask. Thời gian đo bên trong worker, nên không gồm thời gian chờ, chia việc
-  hay thanh tiến trình. Dòng cuối so thời gian thực với tổng thời gian xử lý thuần: "song song hiệu quả" thấp hơn nhiều
-  số lõi nghĩa là nghẽn ở đọc đĩa hoặc chi phí chia việc, không phải ở tính toán.
-- Sau vòng huấn luyện, bảng (C × lần chạy) cho thời gian 1 lần fit (giây / fold) của từng C, lưu `cv_times.csv`.
-  Khi bộ giải là dạng đối ngẫu (cột `solver` = `dual`), C lớn cần nhiều vòng lặp hơn hẳn nên thường chiếm phần lớn
-  thời gian GridSearchCV.
+**Thời gian huấn luyện theo C:** sau vòng huấn luyện, bảng (C × lần chạy) cho thời gian 1 lần fit (giây / fold) của từng C, lưu `cv_times.csv`.
+Khi bộ giải là dạng đối ngẫu (cột `solver` = `dual`), C lớn cần nhiều vòng lặp hơn hẳn nên thường chiếm phần lớn
+thời gian GridSearchCV. (SVM chỉ đọc ảnh 1 lần ở bước trích đặc trưng, lúc huấn luyện không đọc ảnh.)
 
 Các bảng trong notebook:
 
@@ -660,7 +653,7 @@ Cùng seed thì hai chế độ có cùng khởi tạo lớp cuối và cùng th
 |---|---|---|
 | Mục 4, *Tốc độ chuẩn bị ảnh* | ms / ảnh của `read` (đọc + giải mã), `mask` (đọc mask + tô nền), `transform` (tăng cường + chuẩn hoá), 1 tiến trình, `N_TIMING` ảnh | `NUM_WORKERS × 1000 / tổng ms` = số ảnh / giây DataLoader chuẩn bị được tối đa |
 | Log mỗi epoch, `history.csv` | `train_seconds`, `val_seconds`, `images_per_second`, `data_wait_percent` (% thời gian GPU đứng chờ DataLoader) | Chờ dữ liệu cao (vd. > 30 %) → nghẽn ở đọc ảnh, tăng `NUM_WORKERS`; thấp → GPU là giới hạn. Epoch 1 cao hơn vì khởi động tiến trình đọc |
-| `results.csv` | `train_seconds` (cả lần train), `images_per_second` (trung vị các epoch), `data_wait_percent` (trung bình, bỏ epoch 1), `predict_ms_per_image` (dự đoán cả loạt, gồm đọc ảnh), `predict_single_ms` (mô hình dự đoán 1 ảnh, batch = 1, không gồm đọc ảnh) | So tốc độ với 3 notebook SVM (`extract_ms_per_image`, `predict_single_ms`) |
+| `results.csv` | `train_seconds` (cả lần train), `images_per_second` (trung vị các epoch), `data_wait_percent` (trung bình, bỏ epoch 1), `predict_ms_per_image` (dự đoán cả loạt, gồm đọc ảnh), `predict_single_ms` (mô hình dự đoán 1 ảnh, batch = 1, không gồm đọc ảnh) | So tốc độ dự đoán với 3 notebook SVM (`predict_single_ms`) |
 
 Output: `results.csv` (`config = <mask|nomask>_seed<n>`, thêm cột `use_mask`, `seed`, `best_epoch` và các cột tốc độ), `history.csv`,
 `learning_curves.png`, `mask_examples.png`, `mask_compare.csv`, `confusion_best.png`, `gradcam.png`,
