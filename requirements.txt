@@ -6,6 +6,7 @@ scipy
 scikit-image
 matplotlib
 joblib
+tqdm
 pytest
 # chỉ cần cho ResNet18 + Grad-CAM
 torch
