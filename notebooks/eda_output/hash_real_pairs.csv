@@ -1,0 +1,10 @@
+quy tắc,ngưỡng (bit),số cặp,số ảnh dính vào ≥ 1 cặp,cặp khác dataset,cùng dataset nhưng khác nhãn (%),BananaID khác quả (%)
+"EDA cũ: dHash 64 bit, <= 6 bit",6,15251,2805,301,54.9,97.4
+"preprocessing: dHash 256 bit, <= 6 bit (DUP_THR, loại trùng)",6,42,81,0,9.5,0.0
+"preprocessing: dHash 256 bit, <= 16 bit (GROUP_THR, gom nhóm)",16,255,444,0,9.0,66.7
+pHash-256 @95%,78,11491,4092,437,51.1,97.6
+pHash-64 @95%,10,17387,3911,772,60.2,98.3
+dHash-64 @95%,9,97476,3978,1983,64.8,99.0
+dHash-256 @95%,54,370290,4211,8661,69.5,99.5
+aHash-64 @95%,6,472164,4661,24992,71.8,99.6
+aHash-256 @95%,26,525809,4184,26552,72.1,99.6

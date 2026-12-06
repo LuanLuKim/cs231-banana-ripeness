@@ -26,3 +26,6 @@ venv/
 Thumbs.db
 .vscode/
 .idea/
+
+# bí mật (token Kaggle, ...)
+.env
