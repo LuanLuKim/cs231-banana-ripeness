@@ -1,0 +1,110 @@
+Báo cáo EDA dataset – phân loại độ chín của chuối
+Dataset : BananaImageBD
+Đường dẫn: /kaggle/input/datasets/anhnguyen7508/bananaimagebd/BananaImageBD A Comprehensive Image Dataset of Common Banana Varieties with Different Ripeness Stages in Bangladesh/Banana Ripeness Detection Dataset
+Thời điểm: 2026-12-13 15:25
+
+TỔNG QUAN DATASET
+- Tổng số file ảnh: 820
+- Ảnh hợp lệ: 820 (100.0%)
+- Số lớp: 4 (Green, Overripe, Ripe, Semi-ripe)
+- Định dạng .jpg: 787 (96.0%)
+- Định dạng .jpeg: 33 (4.0%)
+- Color mode RGB: 820 (100.0%)
+
+PHÂN BỐ LỚP & CÂN BẰNG
+- Green: 212 ảnh (25.9%)
+- Semi-ripe: 204 ảnh (24.9%)
+- Overripe: 203 ảnh (24.8%)
+- Ripe: 201 ảnh (24.5%)
+- Tỷ lệ mất cân bằng: 1.05x (Green nhiều nhất, Ripe ít nhất)
+- Mức mất cân bằng KHÔNG đáng kể
+
+PHÂN BỐ SPLIT
+- Dataset chưa chia sẵn train/test, ảnh nằm chung theo lớp
+- Cần tự chia train/val/test (stratified theo nhãn) sau khi đã loại ảnh trùng
+
+TRÙNG LẶP TRONG DATASET
+- Trùng từng byte (MD5): 1 nhóm / 2 file
+- Số ảnh unique theo MD5: 819/820 (99.9%)
+- Số ảnh khác nhau theo dhash: 809 (bắt cả ảnh đã resize/nén lại)
+- Cặp gần trùng Hamming ≤ 6: 1,685
+- Sau khi gộp cụm gần trùng còn 481 ảnh thực sự khác nhau (58.7%)
+- Tỷ lệ dư thừa tổng thể: 41.3% – CAO, bắt buộc deduplicate trước khi chia tập
+- Cặp gần trùng nhưng gán KHÁC NHÃN: 695 – cần soát lại nhãn ở các cặp này
+- Nhóm MD5 bị gán nhiều nhãn khác nhau: 1
+
+TRÙNG LẶP VỚI CÁC DATASET KHÁC
+- vs BananaID (1,960 ảnh): trùng MD5 0 hash, trùng dhash 0 hash, 91 cặp gần trùng
+  → 4/820 ảnh (0.49%) của BananaImageBD có ảnh giống bên BananaID
+- vs BananaRipeness_GitHub (3,495 ảnh): trùng MD5 0 hash, trùng dhash 0 hash, 18 cặp gần trùng
+  → 12/820 ảnh (1.46%) của BananaImageBD có ảnh giống bên BananaRipeness_GitHub
+- Mức trùng cao nhất với một dataset khác: 1.46%
+- Đánh giá: trùng ít, gộp được nhưng nên dedup theo dhash sau khi gộp
+
+KÍCH THƯỚC ẢNH
+- Width:  min 223 – max 256 – mean 256 – median 256
+- Height: min 246 – max 256 – mean 256 – median 256
+- Số kích thước khác nhau: 2
+- Kích thước phổ biến nhất: 256×256 (819 ảnh, 99.9%)
+- Kích thước gần như ĐỒNG NHẤT, resize sẽ ít ảnh hưởng
+- Aspect ratio: mean 1.00, phạm vi 0.91 – 1.00
+- Phần lớn ảnh gần vuông → resize vuông ít biến dạng
+- Dung lượng: mean 4 KB, median 4 KB, phạm vi 3 – 19 KB
+
+ĐẶC TRƯNG PIXEL & MÀU SẮC THEO LỚP
+- Green (212 ảnh):
+    brightness 0.684 ± 0.043 | contrast 0.183 | saturation 0.074
+    RGB = 0.683 / 0.707 / 0.662
+    pixel vàng 4.9% | xanh 9.4% | nâu 0.2%
+- Overripe (203 ảnh):
+    brightness 0.698 ± 0.044 | contrast 0.178 | saturation 0.035
+    RGB = 0.706 / 0.704 / 0.683
+    pixel vàng 2.0% | xanh 0.0% | nâu 3.3%
+- Ripe (201 ảnh):
+    brightness 0.759 ± 0.064 | contrast 0.131 | saturation 0.065
+    RGB = 0.780 / 0.768 / 0.729
+    pixel vàng 6.5% | xanh 0.1% | nâu 1.2%
+- Semi-ripe (204 ảnh):
+    brightness 0.689 ± 0.043 | contrast 0.146 | saturation 0.072
+    RGB = 0.706 / 0.705 / 0.655
+    pixel vàng 13.0% | xanh 0.7% | nâu 0.7%
+
+ĐẶC TRƯNG PHÂN BIỆT LỚP TỐT NHẤT
+- green_frac: score 587.58 (thấp nhất ở Overripe = 0.000, cao nhất ở Green = 0.094)
+- hue_mean: score 283.92 (thấp nhất ở Overripe = 41.930, cao nhất ở Green = 82.270)
+- dark_frac: score 273.72 (thấp nhất ở Ripe = 0.006, cao nhất ở Overripe = 0.049)
+- yellow_frac: score 264.24 (thấp nhất ở Overripe = 0.020, cao nhất ở Semi-ripe = 0.130)
+- contrast: score 186.15 (thấp nhất ở Ripe = 0.131, cao nhất ở Green = 0.183)
+- Rõ nhất là green_frac; nếu các đặc trưng màu tách được lớp thì feature thủ công còn dùng được, nếu score đều thấp thì nên đi thẳng CNN/transfer learning
+
+NHẬN XÉT CHUNG VÀ GỢI Ý
+- Quy mô sau khi loại trùng: 481 ảnh cho 4 lớp (~120 ảnh/lớp)
+- Số lượng khá ít, nên dùng transfer learning + augmentation mạnh
+- Việc đầu tiên: deduplicate theo dhash rồi mới chia train/val/test
+
+================================================================================
+  Thư mục kết quả: /kaggle/working/BananaImageBD
+  - class_balance.png
+  - class_counts.csv
+  - cross_dataset_overlap.csv
+  - cross_dataset_pairs.csv
+  - cross_dataset_samples.png
+  - dataset_comparison.csv
+  - dataset_comparison.png
+  - duplicate_analysis.png
+  - duplicate_samples.png
+  - duplicates.csv
+  - feature_separability.csv
+  - feature_separability.png
+  - metadata.csv
+  - near_duplicates.csv
+  - pixel_analysis.png
+  - pixel_summary.csv
+  - samples_Green.png
+  - samples_Overripe.png
+  - samples_Ripe.png
+  - samples_Semi-ripe.png
+  - size_distributions.png
+  - size_summary.csv
+  - valid_with_features.csv
+================================================================================

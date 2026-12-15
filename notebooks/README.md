@@ -41,9 +41,7 @@ preprocessing.ipynb ──► banana_preprocessed/  (ảnh 224×224, mask, manif
 - **Mục "Hàm dùng chung"** (đọc ảnh, tính độ đo, vẽ ma trận nhầm lẫn) giống hệt nhau ở 4 notebook mô hình, để
   `results.csv` có cùng định dạng. Sửa ở một notebook thì phải sửa ở cả 4 (và `compare` nếu đụng `summary_table`
   hay `plot_confusion`).
-- `eda.ipynb` là notebook khám phá dữ liệu ban đầu, không nằm trong luồng trên. Mục 1–9 khảo sát dữ liệu **thô** bằng
-  dHash 64 bit (ngưỡng lỏng, chỉ để khảo sát sơ bộ). Mục 10 so sánh 6 hàm hash, là căn cứ để `preprocessing` dùng
-  pHash 256 bit (xem 3.2, bước 2). Số liệu loại trùng **chính thức** lấy từ `preprocessing`, không lấy từ EDA.
+- [EDA](eda.ipynb) chạy độc lập. Mục 1–9 khảo sát 6.275 ảnh, xếp hạng đặc trưng bằng ANOVA và dò cặp gần nhau với dHash-64 (Pillow). Mục 10 so sáu hash bằng OpenCV rồi kiểm tra pHash-256. [Thư mục kết quả](eda_output/README.md) giải thích các bảng và cách đếm.
 
 Thứ tự chạy: `preprocessing` → 4 notebook mô hình (độc lập, chạy song song được) → `compare`.
 
@@ -96,7 +94,7 @@ có 14–16 % ảnh nằm ở test.
 
 **Vì sao 70 / 15 / 15 mà không phải 80 / 10 / 10:**
 
-- Có khoảng 6.000 ảnh (6.275 trước khi loại trùng), mỗi tập val / test vào khoảng 900 ảnh, tức ~200 ảnh mỗi lớp.
+- Lần tiền xử lý đã lưu đọc 6.274 ảnh và giữ 6.082 ảnh. Cách chia `mixed` có 4.299 ảnh train, 894 ảnh val và 889 ảnh test.
   Tập nhỏ hơn thì điểm số dao động nhiều, std bootstrap (2.6) lớn lên, và khó nói mô hình A tốt hơn B.
 - Phân tầng theo (nhãn × dataset) có 12 tầng. Tầng nhỏ nhất chỉ khoảng 200 ảnh, nên lấy 10 % làm test sẽ chỉ còn
   ~20 ảnh cho tầng đó.
@@ -200,11 +198,8 @@ so sánh được với nhau.
 | `SPLIT_RATIO` | 0.70 / 0.15 / 0.15 | Tỉ lệ train / val / test (xem 2.3) | Mỗi số là bội của 0.05, tổng = 1. Đổi thì phải chạy lại cả 4 mô hình |
 | `SEED` | 42 | Cố định ngẫu nhiên khi chia tập | Đổi seed → tập train / val / test khác, kết quả mọi mô hình đổi theo |
 
-Hai ngưỡng 10 và 24 bit chọn theo phân bố khoảng cách pHash đo ở `eda.ipynb` mục 10 (xem 3.2, bước 2): bản sao
-tập trung dưới 4 % số bit, còn ảnh khác nhau hầu như đều trên 15 % (1 % cặp gần nhất vẫn cách 37,5 %). 10 bit (3,9 %)
-bắt gần hết bản sao; 24 bit (9,4 %) rộng hơn để gom nhóm mà vẫn cách xa vùng ảnh khác nhau. Bảng
-`threshold_sweep.csv` (in ra khi chạy) kiểm tra lại 2 ngưỡng trên dữ liệu thật; nên mở thêm `cross_label_pairs.csv`
-và vài nhóm lớn để xem bằng mắt.
+Nhóm đặt hai ngưỡng trước khi chạy `threshold_sweep.csv`. Loại ảnh có thể làm mất dữ liệu nên cần ngưỡng chặt hơn
+gom nhóm. Khi đổi ngưỡng, kiểm tra lại số cặp khác nhãn, khác ID quả, kích thước nhóm và các ví dụ trong `cross_label_pairs.csv`.
 
 ### 3.2. Sáu bước
 
@@ -218,52 +213,54 @@ và vài nhóm lớn để xem bằng mắt.
 **Bước 2: Vân tay** (`phash`, `fingerprint`)
 - **MD5** của file: 2 file giống nhau từng byte thì MD5 giống nhau.
 - **pHash 16 × 16 = 256 bit** (perceptual hash): ảnh xám thu về 64 × 64 → biến đổi DCT 2 chiều → giữ 16 × 16 hệ số
-  tần số thấp (bố cục sáng tối tổng thể) → mỗi bit = hệ số lớn hơn trung vị. Hai ảnh trông giống nhau (resize, nén
-  lại, chỉnh sáng) thì chỉ khác vài bit; số bit khác nhau gọi là khoảng cách Hamming.
-- **Vì sao pHash 256 bit** (`eda.ipynb` mục 10, kết quả lưu ở `hash_compare/`): so 6 hash phổ biến trên đáp án biết
-  trước: 400 ảnh thật × 7 phép nhân bản (thu nhỏ, nén JPEG, chỉnh sáng / tương phản, mờ, cắt viền 5 %, thu nhỏ + nén)
-  và 20 000 cặp ảnh khác nhau cùng dataset, cùng nhãn. So ở cùng mức bắt 95 % bản sao:
+  tần số thấp → mỗi bit cho biết hệ số có lớn hơn trung vị hay không. Khoảng cách Hamming đếm số bit khác nhau.
 
-  | Hash | AUC | Ảnh khác bị coi nhầm là trùng (FPR) | Bản sao: trung vị | Ảnh khác: 1 % gần nhất |
-  |---|---|---|---|---|
-  | **pHash-256** (đang dùng) | 0,999 | **0,24 %** | 0,8 % bit | 37,5 % bit |
-  | pHash-64 | 0,9995 | 0,30 % | 0 % | 21,9 % |
-  | dHash-64 | 0,998 | 1,50 % | 1,6 % | 14,1 % |
-  | dHash-256 (bản preprocessing đầu) | 0,994 | 4,79 % | 2,3 % | 16,4 % |
-  | aHash-64 | 0,994 | 5,32 % | 0 % | 4,7 % |
-  | aHash-256 | 0,993 | 5,77 % | 0 % | 5,9 % |
+#### Vì sao chọn pHash-256?
 
-  pHash tách bản sao với ảnh khác tốt nhất: giữa 2 phân bố có khoảng trống rộng (bản sao gần 0, ảnh khác từ khoảng
-  15 % trở lên), nên đặt được ngưỡng vừa bắt gần hết bản sao vừa không xoá nhầm. Chọn 256 bit thay vì 64 bit vì
-  khoảng trống rộng hơn (ảnh khác gần nhất cách 37,5 % so với 21,9 %), an toàn hơn khi chọn ngưỡng. Giải thích có thể (chưa kiểm
-  chứng riêng): DCT giữ phần tần số thấp (hình dạng, bố cục sáng tối), ít đổi khi ảnh bị nén hay đổi kích thước; còn
-  dHash / aHash so từng pixel của ảnh thu nhỏ, nên trên nền đồng màu (nền trắng / xám của ảnh chuối) nhiều bit dễ lật.
-- **So với quy tắc cũ** (cùng mục 10, áp lên dữ liệu thật): dHash 64 bit ≤ 6 bit (EDA ban đầu) coi 15 251 cặp là trùng,
-  trong đó 54,9 % khác nhãn và 97,4 % cặp BananaID là 2 quả khác nhau, tức gộp nhầm hàng loạt. dHash 256 bit (bản
-  preprocessing đầu) gần như không xoá nhầm nhưng chỉ bắt 51,6 % bản sao ở ≤ 6 bit.
-- **Hạn chế:** cả 6 hash đều phụ thuộc vị trí, nên ảnh bị **cắt viền** chỉ bắt được khoảng 67–71 %. Ảnh tăng cường
-  (lật, xoay, cắt) đã bị loại ở bước 1 nên ảnh hưởng không lớn.
-- **Kiểm tra trên dữ liệu thật** (preprocessing v2, bảng `threshold_sweep.csv`, 6 274 ảnh):
-  - Ở `DUP_THR` = 10 bit: 198 cặp gần trùng, **0 cặp** là 2 quả BananaID khác nhau (không xoá nhầm). Quy tắc cũ
-    dHash 256 bit ≤ 6 bit chỉ tìm được 42 cặp (đếm ở `eda.ipynb` mục 10, có tính cả cặp trùng MD5, nên chỉ so được
-    mức độ): pHash bắt nhiều bản sao hơn hẳn mà không xoá nhầm.
-  - Ở `GROUP_THR` = 24 bit: 265 cặp, 7 cặp BananaID khác quả; chấp nhận được vì gom nhóm chỉ bắt 2 ảnh nằm cùng tập,
-    không xoá. pHash bắt đầu nối nhầm từ khoảng 32–40 bit (khác quả 19 → 56, khác nhãn lên 13,4 %), nên 2 ngưỡng nằm
-    dưới điểm đó, khớp với `eda.ipynb` (ảnh khác nhau bắt đầu từ khoảng 15 % số bit).
-  - Không có cặp trùng nào giữa 2 dataset khác nhau, ở mọi ngưỡng đến 40 bit.
-  - Tỉ lệ cặp khác nhãn đứng yên khoảng 8–10 % từ 4 đến 32 bit (kể cả ảnh gần như y hệt), nên đó là **nhãn gốc không
-    nhất quán**, không phải lỗi hash: 17 cặp gần giống khác nhãn (`cross_label_pairs.csv`) đều thuộc dataset GitHub,
-    Half_Ripe với Ripe (Class B với Class C), cách nhau 2–10 bit. Các ảnh này được giữ lại và luôn chung 1 tập.
+Nhóm muốn phát hiện bản sao sau nén hoặc đổi kích thước mà hạn chế việc loại nhầm ảnh khác. Để so sáu hash có độ dài
+và thang khoảng cách khác nhau, ô 24 của EDA lấy phân vị 95% khoảng cách bản sao **riêng cho từng hash** rồi so FPR.
+Mẫu gồm 400 ảnh × 7 phép biến đổi và 20.000 lượt đối chứng cùng nguồn, cùng nhãn, khác MD5 và loại cặp cùng ID quả
+nếu biết. Các lượt đối chứng có thể lặp và chưa được xác minh thủ công toàn bộ.
 
-**Kết luận dùng cho báo cáo:**
+| Hash | Ngưỡng so sánh (bit) | FPR ở mục tiêu recall 95% | AUC |
+|---|---:|---:|---:|
+| **pHash-256** | 78 | **0,240%** | 0,9991 |
+| pHash-64 | 10 | 0,300% | **0,9995** |
+| dHash-64 | 9 | 1,495% | 0,9976 |
+| dHash-256 | 54 | 4,785% | 0,9938 |
+| aHash-64 | 6 | 5,320% | 0,9936 |
+| aHash-256 | 26 | 5,765% | 0,9925 |
 
-> Trên ảnh chuối của 3 dataset, pHash 256 bit tách bản sao với ảnh khác tốt hơn dHash 256 bit (FPR 0,24 % so với
-> 4,79 % ở cùng mức bắt 95 % bản sao; AUC 0,999 so với 0,994), với chi phí tính toán tương đương (khoảng 0,2 ms / ảnh).
-> Vì vậy nhóm dùng pHash 256 bit để lọc trùng: ≤ 10 bit để loại trùng, ≤ 24 bit để gom nhóm chống rò rỉ.
+[pHash-256 báo nhầm ít nhất](eda_output/hash_compare/hash_summary.csv) với 48 lượt, ít hơn pHash-64 12 lượt
+và thấp hơn nhiều so với 957 lượt của dHash-256. AUC đánh giá khả năng xếp hạng trên toàn dải ngưỡng.
+Chênh lệch FPR giữa hai pHash chỉ 0,060 điểm phần trăm trên mẫu này. Thí nghiệm chưa kiểm định ý nghĩa thống kê
+hay so hai độ dài ở cùng ngưỡng vận hành. Các dòng dHash-256 6/16 bit trong `hash_rules.csv` là cấu hình cũ.
 
-Giới hạn của kết luận: "tốt hơn" là cho bài toán này (ảnh 1 quả chuối trên nền trơn, các kiểu nhân bản đã mô phỏng:
-thu nhỏ, nén, chỉnh sáng / tương phản, mờ), không phải kết luận chung cho mọi loại ảnh; cả 2 hash đều yếu như nhau với
-ảnh bị cắt viền; mẫu ảnh khác chỉ có 20 000 cặp nên không đo được tỉ lệ nhầm nhỏ hơn khoảng 0,005 %.
+#### Vì sao lọc ở 10 bit và gom nhóm ở 24 bit?
+
+| pHash-256 | Recall trên 2.800 bản sao | Recall khi bỏ 400 bản cắt viền | Lượt báo nhầm / 20.000 | Cặp thật khác MD5 | Cặp BananaID khác ID |
+|---|---:|---:|---:|---:|---:|
+| ≤ 10 bit | 85,107% | 99,292% | 2 | 198 | 0 |
+| ≤ 20 bit | 85,714% | 100% | 2 | 245 | 4 |
+| ≤ 24 bit | 85,714% | 100% | 2 | 265 | 7 |
+| ≤ 78 bit | 95,250% | 100% | 48 | 11.478 | 6.428 |
+
+Đối chiếu [bản sao mô phỏng](eda_output/hash_compare/phash256_operating_thresholds.csv),
+[từng phép biến đổi](eda_output/hash_compare/phash256_recall_by_threshold.csv) và
+[cặp ảnh thật trước lọc](eda_output/hash_compare/phash256_real_sweep.csv) ở ô 27–28.
+
+- **10 bit** phát hiện 2.383/2.400 bản sao ngoài phép cắt viền. Trong 198 cặp thật có 17 cặp khác nhãn cần xem lại.
+  Chỉ một cặp có ID ở cả hai đầu, nên số 0 ở cột cuối chưa đủ để kết luận không có trường hợp lọc nhầm.
+- **24 bit** cho phép nối thêm 67 cặp so với 10 bit trước lọc. Bước gom nhóm giữ các ảnh còn lại cùng tập.
+  Mốc 20 bit đạt cùng recall và FPR mô phỏng với 24 bit. Mốc 24 nối thêm 20 cặp thật, gồm 3 cặp khác ID.
+  Đây là đánh đổi giữa phạm vi gom nhóm và khả năng nối hai quả khác nhau.
+- **78 bit** bắt được 267/400 bản cắt viền 5%, trong khi 10 và 24 đều bắt được 0/400.
+  Đổi lại, số cặp khác ID tăng mạnh. Nhóm chỉ dùng 78 để so các hash.
+- **ID quả** bổ sung thông tin về góc chụp. Ở 24 bit, pHash chỉ nối trực tiếp 1/2.940 cặp cùng quả BananaID.
+  Hai nguồn thiếu ID vẫn có thể có những góc chụp cùng quả nằm ở các tập khác nhau.
+
+EDA có 6.275 ảnh. Tiền xử lý đếm 6.274 do quét được 3.494 ảnh GitHub thay vì 3.495. Hai bảng quét trùng số cặp
+ở các mốc 4–40 bit. Số cặp là thống kê trước lọc. Số ảnh loại thực tế sau cả bước MD5 và pHash là 192.
 
 **Bước 3: Loại trùng** (`remove_duplicates`), theo thứ tự:
 - a. Cùng MD5 nhưng **khác nhãn** → bỏ **tất cả**: cùng 1 ảnh mà mang 2 nhãn thì không biết nhãn nào đúng.
@@ -519,22 +516,21 @@ Chỉnh khác mặc định:
 
 | Tham số | Mặc định | Nhóm dùng | Mức ảnh hưởng |
 |---|---|---|---|
-| `C` | 1.0 | **Dò** trong {0.0001, 0.001, 0.01, 0.1, 1} | **Lớn nhất**: quyết định độ rộng margin và mức overfit |
+| `C` | 1.0 | **Dò** trong {0.0001, 0.001, 0.01, 0.1} | **Lớn nhất**: quyết định độ rộng margin và mức overfit |
 | `class_weight` | `None` | `"balanced"` | Lớn: không có thì lớp ít ảnh bị bỏ qua |
-| GridSearchCV `scoring` | accuracy | `"f1_macro"` | Vừa: quyết định C nào được chọn |
+| GridSearchCV `scoring` | `None` (dùng accuracy của LinearSVC) | `"f1_macro"` | Quyết định tiêu chí xếp hạng bốn giá trị C |
 | GridSearchCV `cv` | 5 fold thường | 5 fold **theo nhóm** (`PredefinedSplit`) | Vừa: ảnh gần trùng không vừa ở fold train vừa ở fold chấm |
 | `max_iter` | 1000 | 10⁶ | Chỉ để bộ giải kịp hội tụ, không đổi mô hình |
 | `random_state`, `n_jobs` | `None` | 42, -1 | Chạy lại ra cùng kết quả; nhanh hơn |
 
-`svm_hog_color` có thêm bước **`BlockWeights`** (nhóm tự viết, scikit-learn không có) để 2 khối đặc trưng đóng góp
-ngang nhau.
+`svm_hog_color` có thêm bước **`BlockWeights`** do nhóm viết để cân bằng thang đo hai khối sau chuẩn hóa. Mức đóng góp vào dự đoán còn phụ thuộc vào hệ số mà SVM học được.
 
 **Đoạn mô tả dùng cho báo cáo:**
 
 > SVM tuyến tính (soft-margin, squared hinge loss, chuẩn L2, one-vs-rest), cài đặt bằng `LinearSVC` của scikit-learn.
 > Tham số `C` được chọn bằng tìm kiếm lưới với 5-fold cross-validation theo nhóm trên tập train, tiêu chí macro-F1.
 > Dùng trọng số lớp cân bằng (`class_weight="balanced"`). Đặc trưng được chuẩn hoá bằng `StandardScaler`.
-> Các tham số còn lại giữ mặc định của thư viện.
+> Nhóm đặt trần một triệu vòng lặp và seed 42 cho LinearSVC. Hàm mất mát `squared_hinge`, phạt L2 và `dual="auto"` khớp mặc định của scikit-learn 1.6.1.
 
 Không nên viết chung chung là "dùng mặc định": `C` và `class_weight` là 2 lựa chọn chính của mô hình và cả 2 đều khác
 mặc định. `loss` và `dual` giữ mặc định của scikit-learn.
@@ -543,7 +539,7 @@ mặc định. `loss` và `dual` giữ mặc định của scikit-learn.
 
 | Tham số | Giá trị | Ý nghĩa | Nếu đổi |
 |---|---|---|---|
-| `PARAM_GRID` | `C ∈ {0.0001, 0.001, 0.01, 0.1, 1}` | C nhỏ: margin rộng, chấp nhận nhiều điểm sai (mô hình "mềm", ít overfit). C lớn: cố phân đúng mọi ảnh train (dễ overfit) | Thêm C ≥ 10: hội tụ rất chậm, thường không tốt hơn. Nếu `best_at_edge = True` thì nên mở rộng lưới về phía mép đó |
+| `PARAM_GRID` | `C ∈ {0.0001, 0.001, 0.01, 0.1}` | C nhỏ: margin rộng, chấp nhận nhiều điểm sai (mô hình "mềm", ít overfit). C lớn: cố phân đúng mọi ảnh train (dễ overfit) | Nhóm loại C=1 vì thời gian train quá lâu. Nếu C thắng nằm ở biên, cờ `best_at_edge` ghi nhận giới hạn của lưới |
 | `MAX_ITER` | 1e6 (truyền vào `LinearSVC` dạng `int(MAX_ITER)`) | Số vòng lặp tối đa của liblinear | Chạm ngưỡng → `converged = False`, nghiệm có thể chưa tối ưu; tăng lên hoặc giảm C |
 | `N_JOBS` | -1 | Dùng mọi lõi CPU | |
 | `SEED` | 42 | Cố định ngẫu nhiên | |
@@ -551,7 +547,7 @@ mặc định. `loss` và `dual` giữ mặc định của scikit-learn.
 - Mỗi giá trị C được thử trên 5 fold theo nhóm có sẵn trong manifest (`PredefinedSplit`), chấm theo **macro-F1**.
   C có điểm trung bình cao nhất được chọn, rồi mô hình được huấn luyện lại trên **toàn bộ train**.
 - Số lần chạy: (2 cách chia) × (2 chế độ mask) = 4 lần ở mỗi notebook SVM (HOG chỉ chạy ảnh xám).
-  Mỗi lần fit 5 C × 5 fold + 1 lần fit cuối.
+  Mỗi lần chấm 4 giá trị C × 5 fold = 20 lượt fit, sau đó refit một lần trên toàn bộ train.
 - Tên cấu hình (cả 3 notebook SVM): `linear_<mask|nomask>` (vd. `linear_mask`).
 
 **Dòng log mỗi lần chạy**, vd.
@@ -757,7 +753,7 @@ hình dạng / kết cấu **một mình** được bao nhiêu, và ghép thêm 
 ## 10. Bảng tổng hợp tham số và lý do chọn
 
 Mọi tham số chính nằm ở mục *Tham số* (biến viết hoa) đầu mỗi notebook. Cột **Mặc định** là giá trị mặc định của
-thư viện (scikit-learn 1.9, scikit-image 0.26, PyTorch / torchvision); "—" là tham số do nhóm đặt, thư viện không có
+thư viện (hai bản ghi cho nhánh SVM là scikit-learn 1.6.1 và scikit-image 0.25.2). Dấu "—" chỉ tham số do nhóm đặt, thư viện không có
 mặc định. Cột **Loại** dùng khi viết báo cáo:
 
 - **Chuẩn**: theo bài báo gốc hoặc quy ước chung, không cần dò.
@@ -791,9 +787,9 @@ Pad vuông bằng lặp pixel biên trước khi resize nên quả không bị m
 |---|---|---|---|---|
 | `IMAGE_SIZE` | 224 | — | Chuẩn | Kích thước vào của ResNet18 (ImageNet); xem 10.1 |
 | Resize | `INTER_AREA` sau khi pad vuông (`BORDER_REPLICATE`) | — | Chuẩn | `INTER_AREA` là cách thu nhỏ ít răng cưa nhất của OpenCV; pad lặp biên không tạo cạnh giả, không méo quả |
-| Hàm hash | pHash 256 bit | — | Dò | Tách bản sao / ảnh khác tốt nhất trong 6 hash đã so (`eda.ipynb` mục 10; 3.2 bước 2) |
-| `DUP_THR` | 10 bit (/ 256) | — | Dò | pHash khác ≤ 10 bit và cùng nhãn → bản sao; chọn theo phân bố khoảng cách ở `eda.ipynb` mục 10 |
-| `GROUP_THR` | 24 bit (/ 256) | — | Dò | Rộng hơn `DUP_THR` để gom cả ảnh chụp lại cùng quả vào 1 nhóm (cùng 1 tập), vẫn cách xa vùng ảnh khác nhau (≥ ~15 %); `check_no_leakage` và `threshold_sweep.csv` kiểm tra lại |
+| Hàm hash | pHash 256 bit | — | Dò | FPR thấp nhất ở mục tiêu recall 95% trên mẫu EDA (0,240%). AUC cao nhất thuộc về pHash-64 |
+| `DUP_THR` | 10 bit (/ 256) | — | Dò | Chỉ lọc các cụm cùng nhãn. Phát hiện 99,292% bản sao không cắt viền và 85,107% trên cả bảy phép |
+| `GROUP_THR` | 24 bit (/ 256) | — | Dò | Gom nhóm rộng hơn, kết hợp ID quả vì pHash chỉ tìm được 1/2.940 cặp cùng quả BananaID |
 | `SPLIT_RATIO` | 70 / 15 / 15 % | — | Chuẩn | Tỉ lệ phổ biến; val và test đủ lớn để std bootstrap nhỏ (xem 2.3) |
 | `EXTERNAL_DATASET` | BananaImageBD | — | Tự chọn | Dataset khác nhất (chụp điện thoại, nền khác) → kiểm tra tổng quát hoá |
 | CV trên train | 5 fold theo nhóm (`StratifiedGroupKFold`) | `n_splits=5` | Chuẩn | 5 fold là mặc định của scikit-learn; theo nhóm để không rò rỉ |
@@ -817,15 +813,15 @@ Pad vuông bằng lặp pixel biên trước khi resize nên quả không bị m
 | Bộ phân loại | `LinearSVC` (liblinear) | — | Chuẩn | SVM tuyến tính, nhanh hơn `SVC(kernel="linear")` nhiều lần (4.4) |
 | `loss` | `squared_hinge` | `squared_hinge` | Chuẩn | Theo mặc định của scikit-learn |
 | `dual` | `"auto"` | `"auto"` | Chuẩn | Theo mặc định của scikit-learn: tự chọn primal / dual theo số ảnh và số chiều |
-| `C` | Dò trong `PARAM_GRID` = {0.0001, 0.001, 0.01, 0.1, 1} | 1.0 | Dò | Không biết trước; lưới log 10. Không có C ≥ 10 vì hội tụ rất chậm và thường không tốt hơn |
+| `C` | Dò trong `PARAM_GRID` = {0.0001, 0.001, 0.01, 0.1} | 1.0 | Dò | Nhóm so bốn giá trị cách nhau theo bậc 10. C=1 bị loại vì thời gian huấn luyện quá lâu |
 | `class_weight` | `"balanced"` | `None` | Chuẩn | Các lớp không đều; lớp ít ảnh bị phạt nặng hơn khi sai |
 | `multi_class` | `"ovr"` | `"ovr"` | Chuẩn | Mặc định; 4 lớp → 4 siêu phẳng (4.4) |
 | `MAX_ITER` | 1e6 | 1000 | Tự chọn | Đặt rất lớn để bộ giải chạy đến khi hội tụ theo `tol`; cột `converged` báo nếu vẫn chưa đủ |
 | GridSearchCV `cv` | 5 fold theo nhóm có sẵn trong manifest (`PredefinedSplit`) | 5 fold không theo nhóm | Chuẩn | Fold theo nhóm để ảnh gần trùng không vừa ở fold train vừa ở fold chấm |
-| GridSearchCV `scoring` | macro-F1 | accuracy | Chuẩn | Các lớp lệch nhau; macro-F1 tính mỗi lớp nặng như nhau (2.5) |
+| GridSearchCV `scoring` | macro-F1 | `None` (dùng accuracy của LinearSVC) | Nhóm chọn | Macro-F1 cho bốn lớp cùng trọng số dù số ảnh mỗi lớp khác nhau (2.5) |
 | `N_JOBS` | -1 | `None` (1 lõi) | — | Dùng mọi lõi CPU, chỉ ảnh hưởng tốc độ |
 | `SEED` | 42 | — | Tự chọn | Chạy lại ra cùng kết quả |
-| Bootstrap | 1000 lần | — | Chuẩn | Đủ để std ổn định (Efron & Tibshirani, 1993) |
+| Bootstrap | 1000 lần | — | Nhóm chọn | Lấy mẫu lại để ước lượng độ lệch chuẩn của điểm. Notebook dùng 1.000 lượt và chưa so độ ổn định ở các số lượt khác. |
 
 **Riêng từng notebook:**
 
@@ -838,7 +834,7 @@ Pad vuông bằng lặp pixel biên trước khi resize nên quả không bị m
 | `CELLS_PER_BLOCK` | 2 × 2 | 3 × 3 | Chuẩn | như trên | Cấu hình tốt nhất trong Dalal & Triggs (2005) |
 | `block_norm` | L2-Hys | L2-Hys | Chuẩn | như trên | Như bài báo gốc |
 | Nền khi có mask (HOG) | tô trắng | — | Tự chọn | như trên | Nền trắng đồng nhất → HOG không bắt cạnh vật thể ở nền |
-| `BlockWeights` | nhân khối b với √(D / (k · d_b)) | — | Tự chọn | `svm_hog_color` | 2 khối đặc trưng đóng góp ngang nhau, khối ít chiều không bị lấn át (4.4) |
+| `BlockWeights` | nhân khối b với √(D / (k · d_b)) | — | Tự chọn | `svm_hog_color` | Bù chênh lệch số chiều sau chuẩn hóa. Hệ số SVM học được quyết định ảnh hưởng lên từng dự đoán (4.4). |
 
 ### 10.4. `resnet18`
 

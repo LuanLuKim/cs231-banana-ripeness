@@ -12,15 +12,18 @@
 Cả 4 mô hình dùng **chung** dữ liệu đã tiền xử lý, chung cách chia, chung cách đánh giá, và lưu `results.csv`
 cùng định dạng, nên gộp được thành một bảng so sánh.
 
+Hướng dẫn đọc mã theo từng cell và dòng, từ nguồn ảnh đến lý do chọn tham số: [Tài liệu CS231](docs/giai_thich_code/README.md).
+
 ## Nguồn dữ liệu
 
-Ba dataset tham khảo từ Mendeley Data (cùng giấy phép **CC BY 4.0**). Nhóm dùng bản sao trên Kaggle để chạy,
-**chỉ lấy ảnh gốc** của phần độ chín; bỏ ảnh tăng cường (augmented) và ảnh tổng hợp (synthetic).
+Nhóm khảo sát ảnh gốc của bài toán độ chín từ ba nguồn dưới đây (CC BY 4.0).
+EDA đọc hai bộ đầu từ Kaggle và tải ảnh thật của bộ thứ ba từ GitHub.
+Tiền xử lý dùng ba bản trên Kaggle, bỏ ảnh tăng cường và ảnh tổng hợp.
 
 | Tên trong code | Dataset gốc (Mendeley) | Bản trên Kaggle | Ảnh độ chín gốc | Nhãn gốc → nhãn chung |
 |---|---|---|---|---|
 | `BananaID` | Mutrofin, S., Fatichah, C., Yuniarti, A., & Setiawan, E. (2025). *BananaID: An image dataset of banana varieties and ripeness stages in Indonesia designed for classification* (V1). [doi:10.17632/h6n5srjjyw.1](https://data.mendeley.com/datasets/h6n5srjjyw) | `anhnguyen7508/bananaid` | 1.960 (Unripe 408, Half-ripe 488, Ripe 616, Overripe 448); 384×256 JPG, chụp DSLR ở Surabaya, Indonesia | giữ nguyên |
-| `BananaImageBD` | Ferdaus, M. H., Prito, R. H., Rasel, A. A. S. R., Ahmed, M., Saykot, M. J. H., Shanta, S. S., Akter, S., Das, A. C., Islam, M. M., Hasan, M., & Ali, S. (2024). *BananaImageBD: A Comprehensive Image Dataset of Common Banana Varieties with Different Ripeness Stages in Bangladesh* (V2). [doi:10.17632/ptfscwtnyz.2](https://data.mendeley.com/datasets/ptfscwtnyz) | `anhnguyen7508/bananaimagebd` | 820 (Green 212, Semi-ripe 204, Ripe 201, Overripe 203); 256×256 JPEG, chụp điện thoại | Green → Unripe, Semi-ripe → Half_Ripe |
+| `BananaImageBD` | Ferdaus, M. H., Prito, R. H., Rasel, A. A. S. R., Ahmed, M., Saykot, M. J. H., Shanta, S. S., Akter, S., Das, A. C., Islam, M. M., Hasan, M., & Ali, S. (2024). *BananaImageBD: A Comprehensive Image Dataset of Common Banana Varieties with Different Ripeness Stages in Bangladesh* (V2). [doi:10.17632/ptfscwtnyz.2](https://data.mendeley.com/datasets/ptfscwtnyz) | `anhnguyen7508/bananaimagebd` | 820 (Green 212, Semi-ripe 204, Ripe 201, Overripe 203); 819 ảnh 256×256, một ảnh 223×246 | Green → Unripe, Semi-ripe → Half_Ripe |
 | `BananaRipeness_GitHub` | Chuquimarca Jimenez, L. E., Vintimilla, B., & Velastin, S. (2023). *Banana Ripeness Images Datasets* (V1). [doi:10.17632/66kjghpjgy.1](https://data.mendeley.com/datasets/66kjghpjgy/1). Trang Mendeley chỉ có metadata, ảnh lấy từ [github.com/luischuquim/BananaRipeness](https://github.com/luischuquim/BananaRipeness). | `kimlunl/bananaripeness-github` | 3.495 ảnh thật (chuối Cavendish); bỏ 161.280 ảnh tổng hợp | Class A–D → Unripe, Half_Ripe, Ripe, Overripe (**xấp xỉ**) |
 
 Bài báo đi kèm dataset thứ 3: Chuquimarca, L. E., Vintimilla, B. X., & Velastin, S. A. (2023). Banana Ripeness Level
@@ -32,6 +35,34 @@ Lưu ý khi báo cáo:
 - "Chia theo nhóm" = nhóm ảnh gần trùng (pHash) **cộng** 4 góc chụp của cùng 1 quả với BananaID (ID quả lấy từ tên
   file `<Giống>_<Nhãn>_<Góc>_<ID>`, 490 quả × 4 góc; cột `fruit_id` trong manifest). BananaImageBD và
   BananaRipeness_GitHub không có ID quả nên chỉ tách được ảnh gần trùng, không đảm bảo tách theo quả.
+
+## Kết quả khảo sát dữ liệu
+
+[EDA](notebooks/eda.ipynb) đọc được **6.275 ảnh**. [Tiền xử lý](notebooks/preprocessing.ipynb) đọc **6.274 ảnh**
+vì bản GitHub gắn trên Kaggle có 3.494 ảnh được quét, ít hơn một ảnh so với lần EDA. Chưa xác định được tệp chênh lệch.
+Sau khi lọc 192 ảnh, nhóm chia **6.082 ảnh thuộc 4.546 nhóm** để huấn luyện và đánh giá.
+
+| Nguồn | Ảnh hợp lệ trong EDA | Ảnh đủ đặc trưng cho ANOVA | Đặc trưng đứng đầu trong nguồn | Điểm F |
+|---|---:|---:|---|---:|
+| [BananaID](notebooks/eda_output/BananaID/feature_separability.csv) | 1.960 | 1.960 | `hue_mean` | 1.503,24 |
+| [BananaImageBD](notebooks/eda_output/BananaImageBD/feature_separability.csv) | 820 | 819 | `green_frac` | 587,58 |
+| [BananaRipeness_GitHub](notebooks/eda_output/BananaRipeness_GitHub/feature_separability.csv) | 3.495 | 3.495 | `green_frac` | 2.032,75 |
+
+Điểm F của ANOVA dùng để xếp hạng từng đặc trưng trong cùng nguồn. Độ chính xác trên ảnh mới cần đo bằng tập đánh giá.
+Cột `unique sau dedup` trong [bảng EDA](notebooks/eda_output/so_sanh_dataset.csv) đếm các nhóm nối bằng dHash-64 ≤ 6 bit.
+Số ảnh sau lọc lấy từ tiền xử lý.
+
+### Vì sao chọn pHash-256?
+
+Nếu coi nhầm hai ảnh khác nhau là bản sao, bước lọc có thể bỏ mất ảnh hữu ích. Vì vậy nhóm so
+[sáu hàm hash](notebooks/eda_output/hash_compare/hash_summary.csv) theo tỷ lệ báo nhầm (FPR) ở cùng mục tiêu
+phát hiện 95% bản sao mô phỏng. **pHash-256 có FPR thấp nhất** với 48/20.000 lượt đối chứng (0,240%),
+so với 60/20.000 (0,300%) của pHash-64. Xét trên toàn bộ các ngưỡng, pHash-64 dẫn đầu về AUC (0,9995 so với 0,9991).
+
+Mốc 78 bit của pHash-256 dùng để so sánh. Trên ảnh thật, mốc này nối 11.478 cặp khác MD5, trong đó 6.428 cặp
+BananaID có ID quả khác nhau. Nhóm dùng **≤ 10 bit và cùng nhãn để lọc**, **≤ 24 bit để gom nhóm**.
+Cả hai ngưỡng đều bỏ sót 400/400 bản sao bị cắt viền 5%. Nhóm dùng thêm ID quả để giữ các góc chụp BananaID cùng tập.
+[Xem cách chọn ngưỡng và giới hạn](docs/giai_thich_code/01_eda.md#chon-hash).
 
 ## Cấu trúc
 
@@ -48,7 +79,8 @@ notebooks/
   svm_hog_color/         svm_hog_color.ipynb + README.md   HOG + màu + SVM
   resnet18/              resnet18.ipynb + README.md    ResNet18 fine-tune + Grad-CAM
   compare.ipynb          gộp results.csv của 4 mô hình → bảng cho slide
-  eda.ipynb              khám phá dữ liệu ban đầu + so sánh 6 hàm hash để chọn hash lọc trùng (mục 10)
+  eda.ipynb              khảo sát dữ liệu, so sánh 6 hàm hash và kiểm tra ngưỡng pHash-256
+  eda_output/            bảng, biểu đồ, báo cáo từng nguồn và kết quả so sánh hash
 ```
 
 **Mọi code nằm trong notebook**, không có file `.py` riêng: mỗi notebook tự chứa hàm nó cần. Phần đọc ảnh và đánh
@@ -60,11 +92,15 @@ cấu hình tốt nhất theo val → phân tích lỗi.
 ## Chạy trên Kaggle
 
 Mỗi notebook: tạo notebook mới trên Kaggle, **File → Import Notebook** → chọn file `.ipynb`, Add Input, sửa đường dẫn ở
-mục *Tham số*, Run All. Chỉ `resnet18` cần **Internet = On** (tải trọng số ImageNet); các notebook khác chạy không cần Internet.
+mục *Tham số*, Run All. ResNet18 cần Internet để tải trọng số ImageNet.
+
+Có thể chạy `eda.ipynb` riêng để tái lập khảo sát. Với `MODE = 'all'`, thêm BananaID và BananaImageBD,
+bật Internet để tải ảnh GitHub hoặc điền `dir` trỏ tới thư mục ảnh thật đã gắn sẵn.
+[Xem hướng dẫn đọc đầu ra](notebooks/eda_output/README.md).
 
 1. **`preprocessing.ipynb`** (1 lần cho cả nhóm): Add Input 3 dataset ở bảng trên, điền `DATASET_DIRS`, Run All.
    Save Version → tab Output → **New Dataset** (vd. `banana-preprocessed`).
-   **Sau khi đổi sang chia theo quả (BananaID), cần chạy lại preprocessing rồi chạy lại cả 4 mô hình.**
+   Khi thay đổi quy tắc lọc hoặc chia nhóm, chạy lại tiền xử lý và cả bốn mô hình.
 2. **Notebook mô hình** (`svm_color`, `svm_hog`, `svm_hog_color`, `resnet18`): Add Input = dataset ở bước 1,
    điền `DATA_DIR` = thư mục chứa `manifest.csv`, Run All, Save Version. Mỗi notebook lưu `results.csv`.
    ResNet18 cần GPU. Chi tiết trong README của từng notebook.
@@ -87,8 +123,8 @@ mục *Tham số*, Run All. Chỉ `resnet18` cần **Internet = On** (tải tr�
   trực tiếp với w, không cần ma trận kernel giữa từng cặp ảnh, nên nhanh hơn nhiều. 4 lớp → one-vs-rest.
 - **Pipeline:** `StandardScaler` → `BlockWeights` (chỉ ở `svm_hog_color`) →
   `LinearSVC(class_weight="balanced")` (loss, dual theo mặc định của scikit-learn). `BlockWeights` nhân cột của khối b với `sqrt(D / (k · d_b))` (D = tổng số chiều, k = số khối, d_b = số chiều khối b)
-  để mỗi khối đóng góp ngang nhau, khối ít chiều không bị khối nhiều chiều lấn át.
-- **Chọn tham số:** `GridSearchCV` chọn `C ∈ {0.0001, 0.001, 0.01, 0.1, 1}` (không có C ≥ 10: hội tụ chậm).
+  để cân bằng thang đo hai khối. Mức đóng góp vào dự đoán còn phụ thuộc hệ số SVM học được.
+- **Chọn tham số:** `GridSearchCV` chọn `C ∈ {0.0001, 0.001, 0.01, 0.1}` (nhóm loại `C=1` vì thời gian huấn luyện quá lâu).
   `best_at_edge = True` khi C tốt nhất nằm ở mép lưới; `converged = False` khi chạm `MAX_ITER`.
   `PARAM_GRID` và `MAX_ITER` ở mục *Tham số* của từng notebook.
 - **Mask:** mỗi notebook train cả có mask (chỉ pixel vỏ chuối) và không mask (cả ảnh) và in bảng so sánh;
@@ -99,10 +135,10 @@ mục *Tham số*, Run All. Chỉ `resnet18` cần **Internet = On** (tải tr�
 
 **Tiền xử lý** (notebook `preprocessing`):
 1. Thu thập ảnh, nhãn = tên thư mục cha (ánh xạ về 4 lớp), bỏ thư mục augmented / synthetic.
-2. Loại trùng: MD5 trùng khác nhãn → bỏ cả hai; MD5 trùng cùng nhãn → giữ 1;
+2. Loại trùng: MD5 trùng khác nhãn → bỏ cả nhóm; MD5 trùng cùng nhãn → giữ 1;
    pHash 256 bit khác ≤ 10 bit cùng nhãn → giữ ảnh lớn nhất; gần giống nhưng khác nhãn → chỉ ghi ra để xem tay.
 3. Gom nhóm: ảnh khác ≤ 24 bit (bất kể nhãn) cùng nhóm, và 4 góc chụp của cùng 1 quả BananaID cùng nhóm;
-   cả nhóm luôn nằm cùng 1 tập → không rò rỉ (có assert: không nhóm / MD5 / quả nào nằm ở 2 tập).
+   kiểm tra mỗi nhóm, MD5 và ID quả đã biết chỉ thuộc một tập trong từng cách chia.
 4. Chia theo nhóm, phân tầng theo (nhãn × dataset):
    - `mixed`: train / val / test = 70 / 15 / 15 % trên cả 3 dataset (tham số `SPLIT_RATIO`);
    - `external`: BananaImageBD làm tập **kiểm định ngoài**, 2 dataset còn lại chia như trên;
@@ -144,7 +180,7 @@ Các phương pháp lấy từ những nguồn sau:
 | Bước | Phương pháp | Nguồn | File |
 |---|---|---|---|
 | Loại trùng, gom nhóm ảnh gần trùng | pHash (perceptual hash, DCT) 16×16 = 256 bit, khoảng cách Hamming; ≤ 10 bit loại trùng, ≤ 24 bit gom nhóm | [22], [24] | `notebooks/preprocessing.ipynb` |
-| Chọn hàm hash | So aHash / dHash / pHash (64 và 256 bit) trên bản sao tổng hợp và cặp ảnh khác nhau: AUC, FPR ở mức bắt 95 % bản sao; pHash 256 bit tốt nhất. Chi tiết: `notebooks/README.md` mục 3.2, bước 2 | [3], [22], [23] | `notebooks/eda.ipynb` mục 10 |
+| Chọn hàm hash | Trong 6 cấu hình, pHash-256 có FPR thấp nhất ở mục tiêu recall 95%. [Kiểm tra riêng các ngưỡng 10 và 24 bit](notebooks/eda_output/hash_compare/phash256_operating_thresholds.csv) | [3], [22], [23] | `notebooks/eda.ipynb` mục 10 |
 | Chia tập | Chia theo nhóm, phân tầng theo (nhãn × dataset); 5 fold CV trên train | [9] (`StratifiedGroupKFold`) | `notebooks/preprocessing.ipynb` |
 | Đưa ảnh về 224×224 | Pad vuông bằng lặp pixel biên + resize INTER_AREA | [10] | `notebooks/preprocessing.ipynb` |
 | Tách nền | Ngưỡng Otsu trên kênh S của HSV (`cv2.threshold` + `THRESH_OTSU`), mở/đóng hình thái học, giữ thành phần liên thông lớn, lấp lỗ (`scipy.ndimage.binary_fill_holes`). Cơ sở toán học: `notebooks/README.md` mục 3.2, bước 6 | [1], [2], [4], [10], [15], [16], [17] | `notebooks/preprocessing.ipynb` |

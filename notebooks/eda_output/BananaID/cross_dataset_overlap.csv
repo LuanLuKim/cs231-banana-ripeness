@@ -1,0 +1,4 @@
+dataset_a,dataset_b,n_a,n_b,trung_md5,trung_dhash,cap_gan_trung,anh_trung_a,anh_trung_b,pct_a,pct_b
+BananaID,BananaImageBD,1960,820,0,0,91,64,4,3.27,0.49
+BananaID,BananaRipeness_GitHub,1960,3495,0,0,0,0,0,0.0,0.0
+BananaImageBD,BananaRipeness_GitHub,820,3495,0,0,18,12,9,1.46,0.26

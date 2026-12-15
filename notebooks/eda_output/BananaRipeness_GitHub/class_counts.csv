@@ -1,0 +1,4 @@
+split,Class A,Class B,Class C,Class D
+test,286,163,112,138
+train,857,489,335,415
+validation,286,163,112,139

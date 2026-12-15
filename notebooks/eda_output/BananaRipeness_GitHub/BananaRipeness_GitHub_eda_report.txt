@@ -1,0 +1,114 @@
+Báo cáo EDA dataset – phân loại độ chín của chuối
+Dataset : BananaRipeness_GitHub
+Đường dẫn: /kaggle/working/github_data/BananaRipeness/Banana Images/Real Dataset
+Đã loại khỏi phân tích: varying illumination
+Thời điểm: 2026-12-13 15:25
+
+TỔNG QUAN DATASET
+- Tổng số file ảnh: 3,495
+- Ảnh hợp lệ: 3,495 (100.0%)
+- Số lớp: 4 (Class A, Class B, Class C, Class D)
+- Định dạng .png: 3,495 (100.0%)
+- Color mode RGB: 3,495 (100.0%)
+
+PHÂN BỐ LỚP & CÂN BẰNG
+- Class A: 1,429 ảnh (40.9%)
+- Class B: 815 ảnh (23.3%)
+- Class D: 692 ảnh (19.8%)
+- Class C: 559 ảnh (16.0%)
+- Tỷ lệ mất cân bằng: 2.56x (Class A nhiều nhất, Class C ít nhất)
+- Mức mất cân bằng ĐÁNG KỂ, nên dùng class_weight hoặc oversampling
+
+PHÂN BỐ SPLIT
+- train: 2,096 ảnh (60.0%) – Class A 857 / Class B 489 / Class C 335 / Class D 415
+- validation: 700 ảnh (20.0%) – Class A 286 / Class B 163 / Class C 112 / Class D 139
+- test: 699 ảnh (20.0%) – Class A 286 / Class B 163 / Class C 112 / Class D 138
+- Số nhóm MD5 xuất hiện ở nhiều split: 5 – có DATA LEAKAGE giữa các split
+
+TRÙNG LẶP TRONG DATASET
+- Trùng từng byte (MD5): 12 nhóm / 24 file
+- Số ảnh unique theo MD5: 3,483/3,495 (99.7%)
+- Số ảnh khác nhau theo dhash: 3,397 (bắt cả ảnh đã resize/nén lại)
+- Cặp gần trùng Hamming ≤ 6: 770
+- Sau khi gộp cụm gần trùng còn 2,920 ảnh thực sự khác nhau (83.5%)
+- Tỷ lệ dư thừa tổng thể: 16.5% – CAO, bắt buộc deduplicate trước khi chia tập
+- Cặp gần trùng nhưng gán KHÁC NHÃN: 112 – cần soát lại nhãn ở các cặp này
+- Nhóm MD5 bị gán nhiều nhãn khác nhau: 1
+
+TRÙNG LẶP VỚI CÁC DATASET KHÁC
+- vs BananaID (1,960 ảnh): trùng MD5 0 hash, trùng dhash 0 hash, 0 cặp gần trùng
+  → 0/3,495 ảnh (0.0%) của BananaRipeness_GitHub có ảnh giống bên BananaID
+- vs BananaImageBD (820 ảnh): trùng MD5 0 hash, trùng dhash 0 hash, 18 cặp gần trùng
+  → 9/3,495 ảnh (0.26%) của BananaRipeness_GitHub có ảnh giống bên BananaImageBD
+- Mức trùng cao nhất với một dataset khác: 0.26%
+- Đánh giá: các dataset gần như độc lập, gộp lại được mà không sợ lặp dữ liệu
+
+KÍCH THƯỚC ẢNH
+- Width:  min 224 – max 224 – mean 224 – median 224
+- Height: min 224 – max 224 – mean 224 – median 224
+- Số kích thước khác nhau: 1
+- Kích thước phổ biến nhất: 224×224 (3,495 ảnh, 100.0%)
+- Kích thước gần như ĐỒNG NHẤT, resize sẽ ít ảnh hưởng
+- Aspect ratio: mean 1.00, phạm vi 1.00 – 1.00
+- Phần lớn ảnh gần vuông → resize vuông ít biến dạng
+- Dung lượng: mean 94 KB, median 94 KB, phạm vi 49 – 124 KB
+
+ĐẶC TRƯNG PIXEL & MÀU SẮC THEO LỚP
+- Class A (1,429 ảnh):
+    brightness 0.314 ± 0.140 | contrast 0.134 | saturation 0.159
+    RGB = 0.318 / 0.365 / 0.260
+    pixel vàng 14.5% | xanh 27.8% | nâu 2.1%
+- Class B (815 ảnh):
+    brightness 0.326 ± 0.121 | contrast 0.149 | saturation 0.185
+    RGB = 0.377 / 0.379 / 0.223
+    pixel vàng 43.1% | xanh 7.0% | nâu 3.3%
+- Class C (559 ảnh):
+    brightness 0.376 ± 0.098 | contrast 0.184 | saturation 0.244
+    RGB = 0.470 / 0.426 / 0.231
+    pixel vàng 54.1% | xanh 0.3% | nâu 6.3%
+- Class D (692 ảnh):
+    brightness 0.367 ± 0.128 | contrast 0.179 | saturation 0.169
+    RGB = 0.434 / 0.396 / 0.272
+    pixel vàng 39.6% | xanh 0.9% | nâu 9.1%
+
+ĐẶC TRƯNG PHÂN BIỆT LỚP TỐT NHẤT
+- green_frac: score 2032.75 (thấp nhất ở Class C = 0.003, cao nhất ở Class A = 0.278)
+- hue_mean: score 901.70 (thấp nhất ở Class D = 45.468, cao nhất ở Class A = 94.503)
+- yellow_frac: score 680.72 (thấp nhất ở Class A = 0.145, cao nhất ở Class C = 0.541)
+- brown_frac: score 364.86 (thấp nhất ở Class A = 0.021, cao nhất ở Class D = 0.091)
+- saturation: score 256.88 (thấp nhất ở Class A = 0.159, cao nhất ở Class C = 0.244)
+- Rõ nhất là green_frac; nếu các đặc trưng màu tách được lớp thì feature thủ công còn dùng được, nếu score đều thấp thì nên đi thẳng CNN/transfer learning
+
+NHẬN XÉT CHUNG VÀ GỢI Ý
+- Quy mô sau khi loại trùng: 2,920 ảnh cho 4 lớp (~730 ảnh/lớp)
+- Quy mô vừa, đủ cho fine-tuning CNN pre-trained
+- Việc đầu tiên: deduplicate theo dhash rồi mới chia train/val/test
+- Split sẵn có bị leakage → chia lại từ tập đã dedup, stratified theo nhãn
+- Mất cân bằng lớp → class_weight='balanced' hoặc oversampling lớp ít
+
+================================================================================
+  Thư mục kết quả: /kaggle/working/BananaRipeness_GitHub
+  - class_balance.png
+  - class_counts.csv
+  - cross_dataset_overlap.csv
+  - cross_dataset_pairs.csv
+  - cross_dataset_samples.png
+  - dataset_comparison.csv
+  - dataset_comparison.png
+  - duplicate_analysis.png
+  - duplicate_samples.png
+  - duplicates.csv
+  - feature_separability.csv
+  - feature_separability.png
+  - metadata.csv
+  - near_duplicates.csv
+  - pixel_analysis.png
+  - pixel_summary.csv
+  - samples_Class_A.png
+  - samples_Class_B.png
+  - samples_Class_C.png
+  - samples_Class_D.png
+  - size_distributions.png
+  - size_summary.csv
+  - valid_with_features.csv
+================================================================================

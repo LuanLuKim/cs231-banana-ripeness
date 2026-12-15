@@ -1,0 +1,4 @@
+dataset,tổng ảnh,hợp lệ,số lớp,imbalance,unique sau dedup,dư thừa %,cặp gần trùng khác nhãn %,đặc trưng tách lớp tốt nhất,điểm tách lớp,có split sẵn,leakage split,kích thước phổ biến
+BananaID,1960,1960,4,1.51,888,54.7,53.0,hue_mean,1503.24,không,0,384x256
+BananaImageBD,820,820,4,1.05,481,41.3,41.2,green_frac,587.58,không,0,256x256
+BananaRipeness_GitHub,3495,3495,4,2.56,2920,16.5,14.5,green_frac,2032.75,có,5,224x224

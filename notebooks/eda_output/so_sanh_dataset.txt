@@ -1,0 +1,61 @@
+BẢNG SO SÁNH CÁC DATASET – phân loại độ chín của chuối
+Thời điểm: 2026-12-13 15:25   |   MODE = all
+
+              dataset  tổng ảnh  hợp lệ  số lớp  imbalance  unique sau dedup  dư thừa %  cặp gần trùng khác nhãn % đặc trưng tách lớp tốt nhất  điểm tách lớp có split sẵn  leakage split kích thước phổ biến
+             BananaID      1960    1960       4       1.51               888       54.7                       53.0                    hue_mean        1503.24        không              0             384x256
+        BananaImageBD       820     820       4       1.05               481       41.3                       41.2                  green_frac         587.58        không              0             256x256
+BananaRipeness_GitHub      3495    3495       4       2.56              2920       16.5                       14.5                  green_frac        2032.75           có              5             224x224
+
+CHI TIẾT TỪNG DATASET
+
+[BananaID]
+  đường dẫn   : /kaggle/input/datasets/anhnguyen7508/bananaid/BananaID An image dataset of banana varieties and/Banana Ripeness Dataset
+  lớp         : Half_Ripe, Overripe, Ripe, Unripe
+  phân bố     : Ripe 616, Half_Ripe 488, Overripe 448, Unripe 408
+  dùng được   : 888 ảnh khác nhau (~222/lớp)
+  tách lớp    : hue_mean 1503.24, brown_frac 453.45, green_frac 358.01
+    Half_Ripe      vàng  10.0%  xanh   0.3%  nâu   0.4%
+    Overripe       vàng   4.9%  xanh   0.0%  nâu   2.3%
+    Ripe           vàng  10.3%  xanh   0.0%  nâu   0.7%
+    Unripe         vàng   7.5%  xanh   2.5%  nâu   0.2%
+
+[BananaImageBD]
+  đường dẫn   : /kaggle/input/datasets/anhnguyen7508/bananaimagebd/BananaImageBD A Comprehensive Image Dataset of Common Banana Varieties with Different Ripeness Stages in Bangladesh/Banana Ripeness Detection Dataset
+  lớp         : Green, Overripe, Ripe, Semi-ripe
+  phân bố     : Green 212, Semi-ripe 204, Overripe 203, Ripe 201
+  dùng được   : 481 ảnh khác nhau (~120/lớp)
+  tách lớp    : green_frac 587.58, hue_mean 283.92, dark_frac 273.72
+    Green          vàng   4.9%  xanh   9.4%  nâu   0.2%
+    Overripe       vàng   2.0%  xanh   0.0%  nâu   3.3%
+    Ripe           vàng   6.5%  xanh   0.1%  nâu   1.2%
+    Semi-ripe      vàng  13.0%  xanh   0.7%  nâu   0.7%
+
+[BananaRipeness_GitHub]
+  đường dẫn   : /kaggle/working/github_data/BananaRipeness/Banana Images/Real Dataset
+  lớp         : Class A, Class B, Class C, Class D
+  phân bố     : Class A 1,429, Class B 815, Class D 692, Class C 559
+  dùng được   : 2,920 ảnh khác nhau (~730/lớp)
+  tách lớp    : green_frac 2032.75, hue_mean 901.70, yellow_frac 680.72
+    Class A        vàng  14.5%  xanh  27.8%  nâu   2.1%
+    Class B        vàng  43.1%  xanh   7.0%  nâu   3.3%
+    Class C        vàng  54.1%  xanh   0.3%  nâu   6.3%
+    Class D        vàng  39.6%  xanh   0.9%  nâu   9.1%
+
+TRÙNG LẶP CHÉO GIỮA CÁC DATASET
+- BananaID vs BananaImageBD: 91 cặp gần trùng (MD5 0, dhash 0)
+    64/1,960 (3.27%) bên BananaID  |  4/820 (0.49%) bên BananaImageBD
+- BananaID vs BananaRipeness_GitHub: 0 cặp gần trùng (MD5 0, dhash 0)
+    0/1,960 (0.0%) bên BananaID  |  0/3,495 (0.0%) bên BananaRipeness_GitHub
+- BananaImageBD vs BananaRipeness_GitHub: 18 cặp gần trùng (MD5 0, dhash 0)
+    12/820 (1.46%) bên BananaImageBD  |  9/3,495 (0.26%) bên BananaRipeness_GitHub
+- Mức trùng cao nhất giữa hai dataset bất kỳ: 3.27%
+- Trùng ít, gộp được nhưng phải dedup chéo trước khi chia tập
+
+ĐỌC BẢNG NÀY THẾ NÀO
+- Cột "unique sau dedup" mới là lượng dữ liệu thật sự có, không phải cột "tổng ảnh".
+- "cặp gần trùng khác nhãn %" cao → nhãn không bám theo màu, đặc trưng thủ công sẽ yếu.
+- "có split sẵn = có" thì tái lập được kết quả với tác giả gốc, nhưng vẫn phải xem cột "leakage split" có bằng 0 không.
+- Mất cân bằng từ 1.5x trở lên thì đặt class_weight; từ 3x trở lên nên cân bằng lại dữ liệu.
+- Số liệu ở đây chỉ nói về dữ liệu. Trước khi chốt, mở samples_*.png của ứng viên dẫn đầu để xem nhãn có hợp lý không.
+
+================================================================================
