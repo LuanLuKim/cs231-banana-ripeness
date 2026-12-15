@@ -396,11 +396,24 @@ EDA cũng chưa khảo sát số khoảng tối ưu hay độ ổn định khi �
 - **Histogram 3D** (12 × 12 × 12 = 1728 ô) đếm theo **tổ hợp** (h, s, v), không phải 3 histogram riêng. Vì vậy nó phân
   biệt được "vàng sáng" (vỏ chín) với "vàng tối" (đốm nâu), điều 3 histogram riêng không làm được.
 - Chuẩn hoá tổng = 1, nên ảnh hay mask to nhỏ khác nhau vẫn so được.
-- Notebook in "tỉ lệ ô luôn bằng 0": phần lớn tổ hợp màu không bao giờ xuất hiện trên vỏ chuối (vd. tím), nên vector rất thưa.
 
-| Tham số | Giá trị | Nếu đổi |
-|---|---|---|
-| `HSV_BINS` | 12 | Số chiều = bins³. 8 → 512 chiều: thô hơn, ít overfit. 16 → 4096 chiều: mịn hơn nhưng thưa hơn, cần nhiều ảnh hơn |
+<a id="hsv-bins"></a>
+
+#### Vì sao chọn 12 khoảng mỗi kênh?
+
+[Điểm F của EDA](../docs/giai_thich_code/01_eda.md#fisher-hsv) cho thấy sắc độ và tỷ lệ pixel trong một số vùng màu có liên hệ với nhãn. Số khoảng của histogram là lựa chọn riêng. Với `b` khoảng mỗi kênh, độ rộng danh nghĩa của một khoảng H là `360°/b` và số chiều của histogram là `b³`.
+
+| Khoảng mỗi kênh | Độ rộng H xấp xỉ | Số chiều HSV | Khi ghép 1.764 chiều HOG |
+|---:|---:|---:|---:|
+| 8 | 45° | 512 | 2.276 |
+| **12** | **30°** | **1.728** | **3.492** |
+| 16 | 22,5° | 4.096 | 5.860 |
+
+Nhóm chọn 12 để chia màu chi tiết hơn 8 và giảm **57,8% số chiều của khối HSV** so với 16. Với cùng số ảnh và kiểu dữ liệu, bộ nhớ cho ma trận HSV dạng đặc cũng giảm tương ứng. Trong 6.082 ảnh sau lọc, chỉ 4.299 ảnh dùng để huấn luyện ở `mixed` và 3.732 ở `external`. Số ảnh thực sự dùng để fit còn ít hơn trong từng fold. SVM tuyến tính có thể học khi số chiều vượt số mẫu. Tỷ lệ giữa hai con số này không đủ để kết luận mô hình có quá khớp hay không.
+
+[Ô 18 của SVM màu](svm_color/svm_color.ipynb) ghi nhận khoảng **15% trong 1.728 cột** bằng 0 trên **toàn bộ 6.082 ảnh ở chế độ mask**. Tỷ lệ này đếm cột chưa từng xuất hiện trong tập ảnh. Độ thưa của từng ảnh và tỷ lệ cột trống khi dùng 16 khoảng chưa được đo ở đây.
+
+Chỉ cấu hình 12 khoảng đã được chạy. Để kiểm tra tác động của số khoảng, có thể so 8, 12 và 16 bằng macro-F1 trên cùng các fold theo nhóm của train, giữ cố định chế độ mask và dò C theo cùng lưới cho từng cấu hình. Giữ test và BananaImageBD của giao thức external ngoài bước chọn tham số.
 
 ### 4.3. Đặc trưng hình dạng: HOG (`svm_hog`, `svm_hog_color`)
 
@@ -831,7 +844,7 @@ Pad vuông bằng lặp pixel biên trước khi resize nên quả không bị m
 
 | Tham số | Giá trị | Mặc định | Loại | Notebook | Lý do |
 |---|---|---|---|---|---|
-| `HSV_BINS` | 12 → 12³ = 1728 chiều | — | Tự chọn | `svm_color`, `svm_hog_color` | 8 (512 chiều) thô; 16 (4096 chiều) thưa, cần nhiều ảnh hơn. 12 ở giữa |
+| `HSV_BINS` | 12 → 12³ = 1728 chiều | — | Tự chọn | `svm_color`, `svm_hog_color` | [Độ rộng H khoảng 30°, số chiều HSV giảm 57,8% so với 16 khoảng](#hsv-bins). Chưa so macro-F1 giữa các số khoảng |
 | HSV | `COLOR_RGB2HSV_FULL`, 3 kênh thang 0..255 | — | Chuẩn | như trên | H đủ 256 mức thay vì 0..179 của `COLOR_RGB2HSV` |
 | `ORIENTATIONS` | 9 (0–180°) | 9 | Chuẩn | `svm_hog`, `svm_hog_color` | Giá trị của Dalal & Triggs (2005) |
 | `PIXELS_PER_CELL` | 16 × 16 | 8 × 8 | Tự chọn | như trên | Với ảnh 128, cell 8 cho ~8100 chiều, quá nhiều so với vài nghìn ảnh; cell 16 cho 1764 chiều |

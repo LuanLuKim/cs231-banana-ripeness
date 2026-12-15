@@ -14,7 +14,7 @@ Histogram HSV trả lời câu hỏi “màu nào xuất hiện và chiếm bao 
 
 | Tham số | Giá trị thực thi | Vì sao có giá trị này? |
 |---|---|---|
-| HSV_BINS | 12 mỗi kênh, 1.728 chiều | Nhóm chọn điểm giữa 8³ = 512 ô khá thô và 16³ = 4.096 ô dễ thưa. Notebook chỉ chạy 12, nên chưa có phép so trực tiếp chứng minh 12 tốt nhất. |
+| HSV_BINS | 12 mỗi kênh, 1.728 chiều | H chia thành các khoảng xấp xỉ 30°. Khối màu ít hơn 57,8% số chiều so với 16³ = 4.096 ô. [So sánh kích thước 8, 12 và 16 khoảng](../../notebooks/README.md#hsv-bins). Chỉ 12 đã được chạy. |
 | SVM_SIZE, mask | 128 × 128, thử cả True và False | Dùng cùng độ phân giải cho ba phương pháp, giảm công trích đặc trưng so với 224. Hai chế độ là một thí nghiệm về tác dụng của nền. |
 | StandardScaler() | with_mean=True, with_std=True | Mặc định bộ chuẩn hóa theo từng cột. Tránh để bin có biên độ lớn chi phối hàm phạt. Học riêng trên phần train mỗi fold. |
 | LinearSVC | penalty L2, squared_hinge, dual=auto, multi_class=ovr, tol=0.0001 | L2, mất mát bình phương phần vi phạm biên, chiến lược một-chống-còn-lại và dung sai đều khớp mặc định sklearn 1.6.1. Code truyền loss và dual tường minh. 4 lớp tạo 4 hàm điểm, predict lấy lớp có điểm cao nhất. |

@@ -27,6 +27,8 @@ Mỗi kênh có 12 khoảng. Histogram đếm đồng thời ba giá trị vào 
 Khi bật mask, chương trình đếm pixel trong vùng do tiền xử lý chọn. Khi tắt mask, cả nền cũng góp vào histogram.
 EDA chưa so histogram HSV với RGB cùng số ô hoặc kiểm tra 12 khoảng có tối ưu hay không.
 
+[Vì sao dùng 12 khoảng mỗi kênh?](../README.md#hsv-bins) Xem số chiều khi dùng 8, 12, 16 khoảng và cách đọc tỷ lệ cột luôn bằng 0.
+
 ## Huấn luyện
 
 Giống nhau ở cả 3 notebook SVM, xem mục *Nhánh SVM* trong [`README.md`](../../README.md) gốc: SVM tuyến tính
