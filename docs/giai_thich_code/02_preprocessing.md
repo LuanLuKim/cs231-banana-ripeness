@@ -2,7 +2,7 @@
 
 [Mục lục toàn bộ tài liệu](README.md)
 
-[Mở preprocessing.ipynb](../../notebooks/preprocessing.ipynb). Cell được đếm từ **1**, tính cả cell Markdown. Cột **Dòng** đếm từ **1 trong từng cell**, giữ nguyên vị trí của cả dòng trống và chú thích. Các dòng nối tiếp một biểu thức được giải thích chung. Số liệu dưới đây lấy từ output được lưu trong notebook hiện tại.
+[Mở preprocessing.ipynb](../../notebooks/preprocessing.ipynb). Cell được đếm từ **1**, tính cả cell Markdown. Cột **Dòng** đếm từ **1 trong từng cell**, giữ nguyên vị trí của cả dòng trống và chú thích. Các dòng nối tiếp một biểu thức được giải thích chung. Số liệu tiền xử lý lấy từ kết quả đã lưu. Bảng dưới đây đối chiếu các quyết định của nhóm với [khảo sát EDA](01_eda.md).
 
 [Cách chọn ảnh và gán nhãn](#thu-thap) · [Quy tắc loại ảnh](#van-tay) · [Chia tập và chống rò rỉ](#chia-tap) · [Cách tạo mask](#tao-mask) · [Các cột manifest](#manifest) · [Số liệu làm sạch](#kiem-ke)
 
@@ -16,9 +16,28 @@
 | Nhóm dùng để chia tập, nhóm lớn nhất có 12 ảnh | 4.546 |
 | Quả BananaID còn ít nhất một ảnh, tất cả 1.959 ảnh còn lại đều nhận diện được ID | 490 |
 
+<a id="bang-chung-eda"></a>
+
+## EDA giải thích được những lựa chọn nào của nhóm?
+
+Bảng này tập trung vào những quyết định phụ thuộc dữ liệu. Số đo sau khi chạy giúp kiểm tra tác động của cấu hình. Muốn kết luận một giá trị tốt hơn giá trị khác cần có kết quả đối chứng.
+
+| Quyết định trong tiền xử lý | Bằng chứng và giới hạn |
+|---|---|
+| Gộp bốn mức chín và chia lại theo nhóm | [EDA ô 12–14](01_eda.md#o-12) ghi nhận 5 nhóm MD5 hiện diện ở nhiều tập gốc của GitHub. BananaImageBD và GitHub mỗi nguồn có 1 nhóm MD5 mang nhiều nhãn. Nhóm bỏ toàn bộ nhóm MD5 mâu thuẫn. Thứ tự hue ở ô 38 hỗ trợ ánh xạ A–D ở mức trung bình, chưa đảm bảo ranh giới lớp giữa các nguồn trùng nhau. |
+| Chọn pHash-256 | [So sáu hash ở mục tiêu recall 95%](01_eda.md#chon-hash). pHash-256 có 48 lượt báo nhầm, pHash-64 có 60 trên 20.000 lượt. Tiêu chí lựa chọn là FPR ở mục tiêu này. |
+| Lọc cùng nhãn ở 10 bit | [EDA ô 27](../../notebooks/eda_output/hash_compare/phash256_operating_thresholds.csv) phát hiện 2.383/2.400 bản sao không cắt viền và 0/400 bản cắt viền. Nâng lên 16 bit thêm 13 bản sao và giữ nguyên 2 lượt báo nhầm, nhưng nối thêm 27 cặp thật. Chọn 10 để giới hạn số cặp được xét khi xóa. Chưa có nhãn chuẩn cho mọi cặp để tối ưu ngưỡng. |
+| Gom nhóm ở 24 bit và nối theo ID quả | [EDA ô 28](../../notebooks/eda_output/hash_compare/phash256_real_sweep.csv) cho 265 cặp khác MD5. So với 20 bit có thêm 20 cặp, gồm 3 cặp khác ID. Cả hai mốc chỉ nối trực tiếp 1/2.940 cặp cùng quả BananaID. Việc thêm ID có bằng chứng rõ, còn 24 là lựa chọn gom rộng hơn 20. |
+| Giữ riêng BananaImageBD, phân tầng theo nhãn và nguồn | [Bảng EDA](../../notebooks/eda_output/so_sanh_dataset.csv) cho tỷ số lớp lớn nhất/nhỏ nhất 1,05 ở BD, 1,51 ở BananaID và 2,56 ở GitHub. BD là nguồn riêng có đủ bốn lớp khá cân bằng, còn 813 ảnh sau lọc. Đây là một cách thử chuyển miền. EDA chưa xếp hạng khoảng cách giữa các miền. |
+| Tỷ lệ 70/15/15 và 20 phần | Ô 24 cho thấy tầng nhỏ nhất còn 198 ảnh. Mục tiêu 15% tương ứng khoảng 30 ảnh của tầng này, so với khoảng 20 nếu lấy 10%. Chia 20 phần cho phép ghép 14/3/3 phần theo nhóm. Ô 22 ghi nhận `mixed` thực tế 70,7% / 14,7% / 14,6%. Chưa có thí nghiệm so các tỷ lệ chia. |
+| Đệm vuông trước khi đổi kích thước | [Kích thước BananaID](../../notebooks/eda_output/BananaID/size_summary.csv) là 384×256. Đệm giúp giữ tỷ lệ 3:2 khi đưa về khung vuông. Cách lặp pixel biên và cạnh 224 là lựa chọn triển khai. |
+| Dùng kênh S để tách nền | Giả thuyết là nền trắng hoặc xám ít bão hòa hơn vỏ quả. [Điểm F theo nhãn ảnh](01_eda.md#fisher-hsv) không đo độ tách biệt giữa pixel quả và nền. Ô 42 cho phép xem đường viền. Để so S với kênh khác, cần chấm các mask trên cùng ảnh có vùng quả được đánh dấu. |
+| Làm mờ và nhân elip 5×5, giữ vùng ≥10% vùng lớn nhất, chấp nhận 2–95% ảnh | Các mốc này giúp lọc nhiễu và phát hiện vùng bất thường. Ô 40 cho thấy 1/6.082 ảnh phải dùng toàn ảnh. Đây là số lần kích hoạt điều kiện diện tích. EDA chưa quét các mốc này hoặc đo IoU với mask chuẩn. |
+| Kiểm tra hue với S > 60, V > 50 và ít nhất 8 pixel | EDA ô 9 dùng S > 0,25 và V > 0,2 trên thang 0–1, tương ứng 63,75 và 51 trên thang 0–255. Tiền xử lý áp ngưỡng gần đó trong mask. Số 8 là chặn mẫu quá ít. Các ngưỡng này chỉ phục vụ cột `hue` để kiểm tra sau xử lý, không quyết định mask, nhãn hay ảnh bị loại. |
+
 ## Cell 1–4 · Chỉ vị trí dữ liệu, cấu hình và thư viện
 
-**Cell 1, dòng 1, 3–5 và 7–10.** Notebook chạy một lần để bốn mô hình dùng đúng cùng ảnh, nhãn và cách chia. Trên Kaggle cần gắn ba input, đặt đường dẫn rồi chạy các cell theo thứ tự. Bước Save Version → Output → New Dataset do người sử dụng thực hiện để chia sẻ kết quả. **Cell 2, dòng 1, 3** chỉ nơi lấy đường dẫn input thực tế.
+**Cell 1, dòng 1, 3–5 và 7–10.** Notebook chạy một lần để bốn mô hình dùng đúng cùng ảnh, nhãn và cách chia. Trên Kaggle cần gắn ba input, đặt đường dẫn rồi chạy các cell theo thứ tự. Bước Save Version → Output → New Dataset do người sử dụng thực hiện để chia sẻ kết quả. **Cell 2, dòng 1, 3 và 5** chỉ nơi lấy đường dẫn input và liên kết đến bảng đối chiếu với EDA.
 
 ### Cell 3 · Các thông số có thể đổi ở đầu notebook
 
@@ -212,7 +231,7 @@ Scikit-learn cung cấp phép phân tầng có ràng buộc nhóm. Việc chọn
 
 ## Cell 17–18 · Tạo ảnh vuông và mặt nạ phân đoạn
 
-**Cell 17, dòng 1** mở phần tạo ảnh và mask 224×224. Ảnh PNG được lưu với đầy đủ nền. Mask đi kèm cho phép các notebook mô hình quyết định cách dùng nền trên đúng ảnh đó.
+**Cell 17, dòng 1 và 3** giới thiệu ảnh và mask 224×224, giả thuyết chọn kênh S và giới hạn của tiêu chí diện tích. Ảnh PNG được lưu với đầy đủ nền. Mask đi kèm cho phép các notebook mô hình quyết định cách dùng nền trên đúng ảnh đó.
 
 ### Cell 18 · Từng phép xử lý trên pixel
 

@@ -89,19 +89,13 @@ Tỉ lệ đặt ở tham số `SPLIT_RATIO = {"train": 0.70, "val": 0.15, "test
 
 Vì vậy mỗi tỉ lệ trong `SPLIT_RATIO` phải là **bội của 0.05** (0.70, 0.15, 0.10, ...) và tổng phải bằng 1. Nhập sai thì
 notebook báo lỗi ngay. Cả nhóm ảnh phải nằm cùng 1 tập, nên số ảnh thật có thể lệch nhẹ; notebook in tỉ lệ thực tế
-sau khi chia. Thử trên dữ liệu cỡ thật (~6.300 ảnh), kết quả ra đúng 70.0 / 15.0 / 15.0 %, và mỗi tầng (nhãn × dataset)
-có 14–16 % ảnh nằm ở test.
+sau khi chia. Lần chạy đã lưu có tỷ lệ `mixed` là 70,7% / 14,7% / 14,6% và `external` là 70,8% / 14,8% / 14,3% khi loại phần giữ riêng.
 
-**Vì sao 70 / 15 / 15 mà không phải 80 / 10 / 10:**
+**Căn cứ chọn tỷ lệ 70 / 15 / 15**
 
-- Lần tiền xử lý đã lưu đọc 6.274 ảnh và giữ 6.082 ảnh. Cách chia `mixed` có 4.299 ảnh train, 894 ảnh val và 889 ảnh test.
-  Tập nhỏ hơn thì điểm số dao động nhiều, std bootstrap (2.6) lớn lên, và khó nói mô hình A tốt hơn B.
-- Phân tầng theo (nhãn × dataset) có 12 tầng. Tầng nhỏ nhất chỉ khoảng 200 ảnh, nên lấy 10 % làm test sẽ chỉ còn
-  ~20 ảnh cho tầng đó.
-- Train 70 % vẫn đủ cho SVM, và ResNet18 bắt đầu từ trọng số ImageNet nên không cần quá nhiều ảnh.
-
-**Nếu đổi:** sửa `SPLIT_RATIO` (vd. `{"train": 0.80, "val": 0.10, "test": 0.10}`), rồi chạy lại `preprocessing` và
-cả 4 mô hình. Train lớn hơn thì mô hình học tốt hơn một chút, nhưng điểm test dao động nhiều hơn.
+- Tiền xử lý đọc 6.274 ảnh và giữ 6.082 ảnh. Cách chia `mixed` có 4.299 ảnh train, 894 ảnh val và 889 ảnh test.
+- Trong 12 tầng nhãn × nguồn, tầng nhỏ nhất còn 198 ảnh (Ripe của BananaImageBD). Tỷ lệ 15% tương ứng khoảng 30 ảnh của tầng này, so với khoảng 20 ảnh ở mức 10%. Đây là mục tiêu trước khi xét ràng buộc nhóm.
+- Nhóm chưa so các tỷ lệ chia bằng thực nghiệm. Nếu đổi `SPLIT_RATIO`, cần chạy lại tiền xử lý và bốn mô hình.
 
 **5 fold CV trên train** (`cv_fold_mixed`, `cv_fold_external`; ảnh không thuộc train có giá trị -1): SVM dùng để chọn
 `C` mà không phải đụng tới val. Fold cũng chia theo nhóm, nên chọn `C` không bị rò rỉ.
@@ -113,9 +107,9 @@ cả 4 mô hình. Train lớn hơn thì mô hình học tốt hơn một chút, 
 | `mixed` | `split_mixed` | Train / val / test lấy từ cả 3 dataset. Test **cùng miền** với train: cùng kiểu máy chụp, nền, ánh sáng |
 | `external` | `split_external` | BananaImageBD để riêng làm tập `external`. Train / val / test chỉ lấy từ 2 dataset còn lại |
 
-`external` trả lời câu hỏi: **mô hình còn đúng không khi gặp ảnh từ nguồn hoàn toàn khác** (điện thoại, Bangladesh,
-giống chuối khác)? Điểm external thường **thấp hơn nhiều** so với test. Khoảng chênh đó cho biết mô hình đã học đặc điểm
-thật của độ chín, hay học "tắt" theo nền và máy chụp của dataset.
+`external` đo khả năng dự đoán trên một nguồn vắng mặt khi huấn luyện. BananaImageBD có bốn lớp khá cân bằng
+(198–210 ảnh mỗi lớp sau lọc). Điểm giảm có thể do nền, thiết bị, giống chuối hoặc cách gán nhãn.
+So sánh hai giao thức chưa tách riêng tác động của từng yếu tố.
 
 Nhóm nào có dù chỉ 1 ảnh BananaImageBD thì cả nhóm chuyển sang `external`, để không rò rỉ.
 
@@ -185,6 +179,8 @@ chung cho cả nhóm: ảnh 224 × 224, mask, và `manifest.csv` ghi nhãn, nhó
 so sánh được với nhau.
 
 ### 3.1. Tham số
+
+[Xem căn cứ EDA cho từng lựa chọn và những ngưỡng chưa được kiểm chứng](../docs/giai_thich_code/02_preprocessing.md#bang-chung-eda).
 
 | Tham số | Giá trị | Ý nghĩa | Nếu đổi |
 |---|---|---|---|
@@ -288,13 +284,13 @@ EDA có 6.275 ảnh. Tiền xử lý đếm 6.274 do quét được 3.494 ảnh 
   thay vì viền đen để không tạo cạnh giả.
 - **Mask Otsu trên kênh S (độ bão hoà, HSV):**
   1. Làm mờ Gauss 5 × 5 để bớt nhiễu.
-  2. Otsu tự chọn ngưỡng chia S thành 2 nhóm. **Vì sao kênh S:** nền các dataset chủ yếu trắng / xám (S thấp), còn
-     vỏ chuối xanh / vàng / nâu có S cao. Dùng kênh xám thì nền trắng và vỏ vàng sáng khó tách.
+  2. Otsu tự chọn ngưỡng trên S. Nhóm kỳ vọng nền trắng hoặc xám có S thấp hơn vỏ quả.
+     Điểm F theo nhãn độ chín chưa kiểm tra giả thuyết tách nền này.
   3. Mở (xoá đốm nhiễu ở nền) rồi đóng (lấp khe nhỏ trên vỏ), nhân elip 5 × 5.
   4. Giữ các vùng liên thông ≥ 10 % vùng lớn nhất (bỏ mảnh vụn, vẫn giữ được nhiều quả trong 1 ảnh).
   5. Lấp lỗ bên trong (đốm thâm có S thấp bị Otsu coi là nền).
   6. Mask chiếm < 2 % hoặc > 95 % ảnh → coi là **thất bại**, dùng cả ảnh (`mask_failed = True`).
-- `hue`: hue trung bình (độ) của pixel đủ màu (S > 60, V > 50) trong mask, dùng để kiểm tra nhãn.
+- `hue`: hue trung bình của ít nhất 8 pixel đủ màu (S > 60, V > 50) trong mask. Nếu có ít hơn 8 pixel, hàm trả NaN. Đây là cột kiểm tra nhãn.
 
 **Cơ sở của ngưỡng Otsu (để trích dẫn trong báo cáo)**
 
@@ -333,6 +329,7 @@ Danh sách đầy đủ (số thứ tự [1], [10], [15], [16], [17]) ở mục 
 banana_preprocessed/
   manifest.csv            1 dòng = 1 ảnh (các cột ở dưới)
   removed.csv             ảnh bị loại và lý do (bước 3)
+  threshold_sweep.csv     số cặp ở mỗi ngưỡng pHash trước lọc
   cross_label_pairs.csv   cặp gần giống khác nhãn, cần xem tay
   images/<dataset>/<nhãn>/<image_id>.png
   masks/<dataset>/<nhãn>/<image_id>.png
@@ -356,10 +353,10 @@ banana_preprocessed/
 | Số ảnh theo dataset × nhãn | Không lớp nào quá ít | Kiểm tra `LABEL_MAP`, đường dẫn |
 | Kiểm tra ngưỡng (`threshold_sweep.csv`) | Ở `DUP_THR`: `khac_nhan_pct` thấp, `bananaid_khac_qua` ≈ 0. Ở `GROUP_THR`: vài cặp khác quả là chấp nhận được (chỉ gom, không xoá) | `so_cap` / `khac_nhan_pct` tăng vọt ở ngưỡng thấp hơn → hạ ngưỡng tương ứng rồi chạy lại |
 | Ảnh bị loại theo lý do | Loại trùng vài phần trăm | Loại quá nhiều → `DUP_THR` quá lớn hoặc dataset có nhiều bản sao |
-| Cặp gần giống khác nhãn | Ít, và nên mở xem vài cặp | Nhiều → nhãn gốc mâu thuẫn, ghi vào báo cáo |
+| Cặp gần giống khác nhãn | Ít, và nên mở xem vài cặp | Kiểm tra cặp ảnh và quy tắc gán nhãn trước khi kết luận |
 | Chia theo quả | "Số tập tối đa của 1 quả" = 1 | > 1 là rò rỉ (notebook đã assert, nên không thể xảy ra) |
-| Hue trung bình | **Giảm dần** từ Unripe sang Overripe ở mỗi dataset (xanh → vàng → nâu) | Không giảm → ánh xạ nhãn hoặc mask có vấn đề |
-| Tỉ lệ mask thất bại | Gần 0 | Cao ở dataset nào thì nền dataset đó có màu, Otsu trên S không tách được |
+| Hue trung bình | Giảm dần theo bốn nhãn ở cả ba nguồn trong lần chạy đã lưu | Xem lại phân bố màu, ánh sáng, nhãn và vùng được chọn nếu xu hướng thay đổi |
+| Tỉ lệ mask thất bại | 1/6.082 ảnh vượt giới hạn diện tích | Kiểm tra viền cả khi tỷ lệ thấp vì điều kiện diện tích không đo độ chính xác của mask |
 | Ảnh mẫu viền đỏ | Viền ôm sát quả | Viền ôm cả bóng / nền → mask kém, ảnh hưởng chế độ "có mask" |
 
 ---
@@ -386,8 +383,15 @@ dùng chung ảnh 128 này, nên 3 notebook SVM so được với nhau trên cù
 
 ### 4.2. Đặc trưng màu: histogram 3D HSV (`svm_color`, `svm_hog_color`)
 
-- **Vì sao HSV, không phải RGB:** độ chín thể hiện chủ yếu ở **sắc độ** (xanh → vàng → nâu). HSV tách sắc độ (H) khỏi
-  độ sáng (V), nên ảnh chụp sáng hay tối không làm đổi H nhiều. Với RGB, ánh sáng đổi thì cả 3 kênh đều đổi.
+**Vì sao thử HSV?** Trong cả ba nguồn, `hue_mean` và `green_frac` có F của ANOVA cao hơn từng kênh R, G, B trung bình.
+Trên BananaImageBD, tỷ lệ xanh tách Green và Semi-ripe khá rõ nhưng tách Ripe và Overripe yếu.
+Ở cặp cuối, tỷ lệ vàng phân biệt tốt hơn tỷ lệ xanh và tỷ lệ pixel tối dẫn đầu cả 12 đặc trưng.
+Nhóm thử histogram H–S–V để giữ cả phân bố màu và mức sáng trong ảnh.
+[Đối chiếu điểm F và Fisher score theo cặp lớp](../docs/giai_thich_code/01_eda.md#fisher-hsv).
+
+Kết quả này hỗ trợ thử HSV. Để so với RGB, cần đối chiếu hai histogram cùng số ô và cùng quy trình huấn luyện.
+EDA cũng chưa khảo sát số khoảng tối ưu hay độ ổn định khi đổi nguồn sáng.
+
 - `cv2.COLOR_RGB2HSV_FULL`: H dùng đủ 0..255 (thay vì 0..179), nên chia 12 khoảng đều được, mỗi khoảng H rộng 30°.
 - **Histogram 3D** (12 × 12 × 12 = 1728 ô) đếm theo **tổ hợp** (h, s, v), không phải 3 histogram riêng. Vì vậy nó phân
   biệt được "vàng sáng" (vỏ chín) với "vàng tối" (đốm nâu), điều 3 histogram riêng không làm được.
@@ -786,16 +790,16 @@ Pad vuông bằng lặp pixel biên trước khi resize nên quả không bị m
 | Tham số | Giá trị | Mặc định | Loại | Lý do |
 |---|---|---|---|---|
 | `IMAGE_SIZE` | 224 | — | Chuẩn | Kích thước vào của ResNet18 (ImageNet); xem 10.1 |
-| Resize | `INTER_AREA` sau khi pad vuông (`BORDER_REPLICATE`) | — | Chuẩn | `INTER_AREA` là cách thu nhỏ ít răng cưa nhất của OpenCV; pad lặp biên không tạo cạnh giả, không méo quả |
+| Resize | `INTER_AREA` sau khi pad vuông (`BORDER_REPLICATE`) | — | Chuẩn | Đệm giữ tỷ lệ ảnh 384×256 của BananaID. Nhóm chưa so các phép nội suy |
 | Hàm hash | pHash 256 bit | — | Dò | FPR thấp nhất ở mục tiêu recall 95% trên mẫu EDA (0,240%). AUC cao nhất thuộc về pHash-64 |
 | `DUP_THR` | 10 bit (/ 256) | — | Dò | Chỉ lọc các cụm cùng nhãn. Phát hiện 99,292% bản sao không cắt viền và 85,107% trên cả bảy phép |
 | `GROUP_THR` | 24 bit (/ 256) | — | Dò | Gom nhóm rộng hơn, kết hợp ID quả vì pHash chỉ tìm được 1/2.940 cặp cùng quả BananaID |
-| `SPLIT_RATIO` | 70 / 15 / 15 % | — | Chuẩn | Tỉ lệ phổ biến; val và test đủ lớn để std bootstrap nhỏ (xem 2.3) |
-| `EXTERNAL_DATASET` | BananaImageBD | — | Tự chọn | Dataset khác nhất (chụp điện thoại, nền khác) → kiểm tra tổng quát hoá |
+| `SPLIT_RATIO` | 70 / 15 / 15 % | — | Tự chọn | Mục tiêu khoảng 30 ảnh mỗi tập đánh giá cho tầng nhỏ nhất của mixed (xem 2.3) |
+| `EXTERNAL_DATASET` | BananaImageBD | — | Tự chọn | Nguồn độc lập với bốn lớp khá cân bằng để kiểm tra chuyển miền |
 | CV trên train | 5 fold theo nhóm (`StratifiedGroupKFold`) | `n_splits=5` | Chuẩn | 5 fold là mặc định của scikit-learn; theo nhóm để không rò rỉ |
 | `SEED` | 42 | — | Tự chọn | Cố định để chạy lại ra cùng cách chia |
 | Mask: làm mờ | Gauss 5 × 5 | — | Tự chọn | Bớt nhiễu trước Otsu; 5 × 5 nhỏ so với ảnh 224 |
-| Mask: ngưỡng | Otsu trên kênh S | Otsu không có tham số | Chuẩn | Otsu (1979); kênh S tách nền trắng / xám với vỏ chuối tốt hơn ảnh xám (3.2) |
+| Mask: ngưỡng | Otsu trên kênh S | Ngưỡng tự tính | Tự chọn | Giả thuyết nền trắng hoặc xám ít bão hòa hơn vỏ. Chưa so với ảnh xám (3.2) |
 | Mask: hình thái học | Mở rồi đóng, nhân elip 5 × 5 | — | Tự chọn | Xoá đốm nhiễu nền, lấp khe nhỏ trên vỏ |
 | Mask: thành phần liên thông | Giữ vùng ≥ 10 % vùng lớn nhất | — | Tự chọn | Bỏ mảnh vụn, vẫn giữ được nhiều quả trong 1 ảnh |
 | Mask: diện tích hợp lệ | 2–95 % ảnh | — | Tự chọn | Ngoài khoảng này coi là Otsu thất bại, dùng cả ảnh (`mask_failed`) |

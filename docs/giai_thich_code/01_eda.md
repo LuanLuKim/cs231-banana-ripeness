@@ -20,7 +20,73 @@ EDA đọc được **6.275 ảnh**. Trong đó **6.274 ảnh đủ đặc trưn
 
 **Vì sao BananaImageBD dùng 819 ảnh?** Trong [bảng đặc trưng](../../notebooks/eda_output/BananaImageBD/valid_with_features.csv), `Overripe_5.jpg` không có pixel đạt điều kiện tính `hue_mean`, nên ô 9 trả `NaN`. Ô 11 bỏ dòng này khi lập ma trận ANOVA cho tất cả đặc trưng. Ảnh vẫn có trong thống kê lớp, các phép tính pixel có giá trị và thí nghiệm hash. Số MD5 phân biệt của nguồn này cũng là 819, do một cặp trùng byte được đếm riêng.
 
-**Nguồn dữ liệu.** Mendeley BananaID V1 liệt kê riêng 1.960 ảnh độ chín gốc và 7.000 ảnh độ chín đã tăng cường. Mendeley BananaImageBD V2 liệt kê 820 ảnh độ chín gốc, tách khỏi 2.471 ảnh của bài toán nhận giống. Hai bộ đếm từng lớp ở bảng trên khớp công bố. Với nguồn GitHub, 3.495 là số file đúng hậu tố EDA tải/quét được sau lọc trong lần đã lưu, gồm riêng nội dung dưới nhánh ảnh thật và loại đường dẫn varying illumination. Mã truy cập Contents API mà không cố định commit nên cần kèm mốc lần chạy khi trích số. [BananaID V1](https://data.mendeley.com/datasets/h6n5srjjyw/1) · [BananaImageBD V2](https://data.mendeley.com/datasets/ptfscwtnyz/2) · [Kho ảnh BananaRipeness của tác giả](https://github.com/luischuquim/BananaRipeness)
+<a id="fisher-hsv"></a>
+
+### Điểm F có đủ để chọn HSV?
+
+**Có cơ sở để thử HSV cho phân loại độ chín.** Ở cả ba nguồn, `hue_mean` và `green_frac` đều xếp trên từng kênh R, G, B trung bình. Hai đặc trưng này đo sắc độ của pixel đủ màu và tỷ lệ pixel xanh trong ảnh. Chúng gợi ý rằng thay đổi màu theo độ chín đáng để mô hình khai thác.
+
+| Nguồn | F của `hue_mean` | F của `green_frac` | F cao nhất trong ba kênh RGB trung bình | Fisher B/W của đặc trưng dẫn đầu |
+|---|---:|---:|---:|---:|
+| BananaID | **1.503,24** | 358,01 | B · 150,57 | 2,3056 |
+| BananaImageBD | 283,92 | **587,58** | R · 150,86 | 2,1629 |
+| BananaRipeness_GitHub | 901,70 | **2.032,75** | R · 233,80 | 1,7468 |
+
+**Cách gọi điểm.** Cột `score` trong ba CSV ở trên do `f_classif` tính và là **F của ANOVA**. Trong phần đối chiếu này, Fisher score một biến được định nghĩa là `B/W`, với B là tổng bình phương giữa lớp có trọng số theo số ảnh, W là tổng bình phương trong lớp. Khi dùng cùng N ảnh và k lớp, `F = (B/W) × (N − k)/(k − 1)`. Vì vậy thứ hạng đặc trưng trong mỗi nguồn giữ nguyên, còn giá trị hai thước đo khác nhau. Cột cuối được tính bổ sung từ dữ liệu từng ảnh.
+
+**Điểm cao trên bốn lớp có thể che khuất cặp khó.** Tính lại B/W trên từng cặp nhãn liền kề của [BananaImageBD](../../notebooks/eda_output/BananaImageBD/valid_with_features.csv) cho kết quả sau. Các đặc trưng dùng cùng tập 819 ảnh đủ dữ liệu trước khi chọn cặp.
+
+| Hai nhãn | `green_frac` | `hue_mean` | `yellow_frac` | `brown_frac` | R trung bình | `dark_frac` |
+|---|---:|---:|---:|---:|---:|---:|
+| Green và Semi-ripe | **1,3037** | 0,5139 | 0,6525 | 0,1824 | 0,0681 | 0,3062 |
+| Semi-ripe và Ripe | 0,3079 | **1,1586** | 0,8985 | 0,0543 | 0,5203 | 0,0822 |
+| Ripe và Overripe | 0,0320 | 0,0116 | 0,6429 | 0,2576 | 0,4797 | **1,9737** |
+
+Ở hai lớp cuối, sắc độ trung bình trong mask của [tiền xử lý, ô 38](../../notebooks/preprocessing.ipynb) cũng chỉ cách nhau 1,8° (44,1° và 42,3°). Tỷ lệ pixel tối (`dark_frac`) đứng đầu cả 12 đặc trưng ở cặp này. Ô 9 định nghĩa pixel tối bằng trung bình R, G, B dưới 0,2 trên thang 0–1, còn V của HSV lấy giá trị lớn nhất trong ba kênh. Kết quả gợi ý nên giữ cả thông tin màu và độ sáng khi thử histogram H–S–V. Riêng điểm `dark_frac` chưa chứng minh V là cách biểu diễn độ sáng tốt nhất.
+
+**Giới hạn khi báo cáo**
+
+- EDA đo các đặc trưng vô hướng trên ảnh thô, trước lọc trùng và chia tập. `green_frac`, `yellow_frac` và `brown_frac` dùng các khoảng màu thiết kế sẵn. [SVM màu](../../notebooks/svm_color/svm_color.ipynb) học trên histogram 3D gồm 1.728 ô. Điểm F chưa xác định HSV tốt hơn RGB, 12 khoảng mỗi kênh là tối ưu hay mô hình sẽ tổng quát sang nguồn mới.
+- Muốn so không gian màu, dùng cùng ảnh, mask, số ô, cách chuẩn hóa, fold theo nhóm và lưới C cho histogram RGB và HSV. So macro-F1 trên validation với cùng quy trình chọn C trong train. Nếu mục tiêu là chuyển miền, giữ BananaImageBD ngoài bước chọn mô hình.
+- Xếp hạng theo **nhãn độ chín của ảnh** không đánh giá việc phân biệt **pixel quả và nền**. Cột `saturation` của EDA là trung bình `max(R,G,B) − min(R,G,B)` trên RGB chuẩn hóa. Kênh S của HSV mà Otsu dùng còn chia chênh lệch đó cho giá trị kênh lớn nhất khi giá trị này dương. [Đối chiếu tham số tiền xử lý](02_preprocessing.md#bang-chung-eda).
+
+<details>
+<summary>Tính lại Fisher score từ các CSV bằng Python, chạy từ thư mục gốc của kho</summary>
+
+```python
+from pathlib import Path
+from csv import DictReader
+from statistics import mean
+
+def fisher(rows, labels, feature):
+    groups = [[float(r[feature]) for r in rows if r["label"] == y] for y in labels]
+    overall = mean(x for g in groups for x in g)
+    centers = [mean(g) for g in groups]
+    between = sum(len(g) * (m - overall)**2 for g, m in zip(groups, centers))
+    within = sum((x - m)**2 for g, m in zip(groups, centers) for x in g)
+    return between / within
+
+orders = {
+    "BananaID": ["Unripe", "Half_Ripe", "Ripe", "Overripe"],
+    "BananaImageBD": ["Green", "Semi-ripe", "Ripe", "Overripe"],
+    "BananaRipeness_GitHub": ["Class A", "Class B", "Class C", "Class D"],
+}
+for name, order in orders.items():
+    folder = Path("notebooks/eda_output") / name
+    with (folder / "feature_separability.csv").open(encoding="utf-8-sig") as f:
+        features = [r["feature"] for r in DictReader(f)]
+    with (folder / "valid_with_features.csv").open(encoding="utf-8-sig") as f:
+        rows = [r for r in DictReader(f) if all(r[k] for k in features)]
+    for labels in [order] + [order[i:i+2] for i in range(3)]:
+        scores = {k: round(fisher(rows, labels, k), 4) for k in features}
+        print(name, labels, scores)
+```
+
+</details>
+
+### Nguồn dữ liệu
+
+Mendeley BananaID V1 liệt kê riêng 1.960 ảnh độ chín gốc và 7.000 ảnh độ chín đã tăng cường. Mendeley BananaImageBD V2 liệt kê 820 ảnh độ chín gốc, tách khỏi 2.471 ảnh của bài toán nhận giống. Hai bộ đếm từng lớp ở bảng trên khớp công bố. Với nguồn GitHub, 3.495 là số file đúng hậu tố EDA tải/quét được sau lọc trong lần đã lưu, gồm riêng nội dung dưới nhánh ảnh thật và loại đường dẫn varying illumination. Mã truy cập Contents API mà không cố định commit nên cần kèm mốc lần chạy khi trích số. [BananaID V1](https://data.mendeley.com/datasets/h6n5srjjyw/1) · [BananaImageBD V2](https://data.mendeley.com/datasets/ptfscwtnyz/2) · [Kho ảnh BananaRipeness của tác giả](https://github.com/luischuquim/BananaRipeness)
 
 ### Một nhóm hash biểu thị điều gì?
 

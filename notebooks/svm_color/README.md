@@ -1,6 +1,6 @@
 # `svm_color.ipynb`: SVM trên histogram màu HSV
 
-Phân loại 4 mức độ chín chỉ dựa vào **màu vỏ chuối**.
+Phân loại bốn mức độ chín từ phân bố màu của toàn ảnh hoặc vùng mask.
 
 ```
 ảnh 224×224 ──► 128×128 (+ mask Otsu) ──► HSV ──► histogram 3D 1728 chiều ──► StandardScaler ──► SVM tuyến tính ──► nhãn
@@ -18,11 +18,14 @@ Phân loại 4 mức độ chín chỉ dựa vào **màu vỏ chuối**.
 
 ### Histogram 3D HSV (`hsv_hist`, 1728 chiều)
 
-Ảnh đổi sang HSV (`cv2.COLOR_RGB2HSV_FULL`): **H** (sắc độ: màu gì), **S** (độ bão hoà: rực hay nhạt), **V** (độ sáng),
-cả 3 kênh 0..255. Khác RGB, màu và độ sáng nằm ở các kênh riêng, nên cùng một quả chụp sáng hay tối có H gần như
-không đổi. Mỗi kênh chia 12 khoảng (bin H rộng 30°), đếm pixel theo **tổ hợp** (h, s, v) → 12³ = 1728 ô, tổng = 1.
-Nhờ đếm theo tổ hợp, vàng sáng (vỏ chín) khác vàng tối (đốm nâu). Chuối xanh → vàng → nâu nên độ chín đọc gần như
-trực tiếp từ H. Với mask, chỉ đếm pixel vỏ chuối.
+Trong [EDA](../../docs/giai_thich_code/01_eda.md#fisher-hsv), `hue_mean` và `green_frac` có điểm F cao hơn
+trung bình của từng kênh R, G, B ở cả ba nguồn. Tỷ lệ xanh hữu ích ở giai đoạn đầu, còn tỷ lệ vàng
+giúp phân biệt Ripe và Overripe trên BananaImageBD. Vì vậy nhóm thử biểu diễn phân bố màu bằng HSV.
+
+`cv2.COLOR_RGB2HSV_FULL` đưa H (sắc độ), S (độ bão hòa) và V (độ sáng) về thang 0–255.
+Mỗi kênh có 12 khoảng. Histogram đếm đồng thời ba giá trị vào 12³ = 1.728 ô, rồi chuẩn hóa tổng bằng 1.
+Khi bật mask, chương trình đếm pixel trong vùng do tiền xử lý chọn. Khi tắt mask, cả nền cũng góp vào histogram.
+EDA chưa so histogram HSV với RGB cùng số ô hoặc kiểm tra 12 khoảng có tối ưu hay không.
 
 ## Huấn luyện
 

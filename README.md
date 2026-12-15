@@ -48,7 +48,13 @@ Sau khi lọc 192 ảnh, nhóm chia **6.082 ảnh thuộc 4.546 nhóm** để hu
 | [BananaImageBD](notebooks/eda_output/BananaImageBD/feature_separability.csv) | 820 | 819 | `green_frac` | 587,58 |
 | [BananaRipeness_GitHub](notebooks/eda_output/BananaRipeness_GitHub/feature_separability.csv) | 3.495 | 3.495 | `green_frac` | 2.032,75 |
 
-Điểm F của ANOVA dùng để xếp hạng từng đặc trưng trong cùng nguồn. Độ chính xác trên ảnh mới cần đo bằng tập đánh giá.
+Ở cả ba nguồn, `hue_mean` và `green_frac` có điểm F cao hơn từng kênh R, G, B trung bình. Đây là cơ sở thử
+histogram HSV cho phân loại. Để kết luận HSV tốt hơn RGB cần so sánh trực tiếp hai histogram.
+[Xem điểm F và Fisher score từng cặp lớp](docs/giai_thich_code/01_eda.md#fisher-hsv).
+
+[Đối chiếu EDA với các tham số tiền xử lý](docs/giai_thich_code/02_preprocessing.md#bang-chung-eda) để phân biệt
+các ngưỡng đã khảo sát và các lựa chọn chưa có thí nghiệm đối chứng.
+
 Cột `unique sau dedup` trong [bảng EDA](notebooks/eda_output/so_sanh_dataset.csv) đếm các nhóm nối bằng dHash-64 ≤ 6 bit.
 Số ảnh sau lọc lấy từ tiền xử lý.
 
